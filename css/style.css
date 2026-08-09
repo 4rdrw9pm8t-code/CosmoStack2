@@ -1,0 +1,141 @@
+/* =========================================================================
+ * GALACTIC STACK: CHAOS CARGO — arayüz / neon tema
+ * ========================================================================= */
+:root {
+  --green: #00ff88;
+  --blue: #00e1ff;
+  --red: #ff0055;
+  --purple: #12092b;
+  --gold: #ffcc00;
+  --ink: #eaffff;
+  --font: 'Rajdhani', 'Chakra Petch', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #05010f; }
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  user-select: none; -webkit-user-select: none; touch-action: none;
+  position: fixed; inset: 0;
+}
+
+#game {
+  position: absolute;
+  image-rendering: -webkit-optimize-contrast;
+  background: #05010f;
+  box-shadow: 0 0 60px rgba(0, 225, 255, 0.15);
+}
+
+/* ---------- HUD ---------- */
+#hud {
+  position: fixed; inset: 0; pointer-events: none; z-index: 5;
+  display: flex; flex-direction: column;
+}
+.hud-top {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: max(14px, env(safe-area-inset-top)) 18px 0;
+}
+.stat { text-align: left; }
+.stat .label { font-size: 11px; letter-spacing: 2px; opacity: 0.6; text-transform: uppercase; }
+.stat .val { font-size: 15px; font-weight: 700; }
+#score {
+  font-size: 62px; font-weight: 800; line-height: 0.9;
+  text-shadow: 0 0 18px rgba(0, 255, 136, 0.7), 0 2px 0 rgba(0, 0, 0, 0.4);
+  color: #fff;
+}
+.hud-center { text-align: center; flex: 1; }
+#zone {
+  display: inline-block; margin-top: 6px;
+  font-size: 12px; letter-spacing: 3px; text-transform: uppercase;
+  opacity: 0.75; color: var(--blue);
+}
+#combo {
+  position: absolute; top: 96px; left: 50%; transform: translateX(-50%);
+  font-size: 24px; font-weight: 800; color: var(--gold);
+  text-shadow: 0 0 14px rgba(255, 204, 0, 0.8);
+}
+.hud-right { text-align: right; }
+#lives {
+  font-size: 22px; letter-spacing: 2px; color: var(--red);
+  text-shadow: 0 0 10px rgba(255, 0, 85, 0.6);
+}
+.iconbtn {
+  pointer-events: auto; margin-top: 10px;
+  background: rgba(10, 20, 40, 0.5); border: 1px solid rgba(0, 225, 255, 0.3);
+  color: var(--ink); width: 42px; height: 42px; border-radius: 12px;
+  font-size: 20px; cursor: pointer; backdrop-filter: blur(6px);
+}
+.iconbtn:active { transform: scale(0.92); }
+
+.hud-bottom {
+  padding: 0 0 max(18px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+#hint {
+  font-size: 14px; letter-spacing: 2px; opacity: 0; text-transform: uppercase;
+  transition: opacity 0.4s; color: var(--ink);
+}
+body.playing #hint { opacity: 0.55; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.25; } }
+
+/* ---------- Kaplama menüler ---------- */
+.overlay {
+  position: fixed; inset: 0; z-index: 10;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; text-align: center;
+  background: radial-gradient(ellipse at center, rgba(18, 9, 43, 0.55), rgba(5, 1, 15, 0.9));
+  backdrop-filter: blur(3px);
+}
+.overlay.show { display: flex; animation: fade 0.35s ease; }
+@keyframes fade { from { opacity: 0; } }
+#overlayTap { position: fixed; inset: 0; z-index: 4; }
+.overlay.show ~ #overlayTap { z-index: 2; }
+
+.logo {
+  font-size: clamp(38px, 12vw, 66px); font-weight: 800; line-height: 0.92;
+  letter-spacing: 1px;
+  background: linear-gradient(180deg, var(--green), var(--blue));
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 24px rgba(0, 255, 136, 0.45));
+}
+.logo .sub {
+  display: block; font-size: clamp(14px, 4.5vw, 22px); letter-spacing: 6px;
+  margin-top: 6px; color: var(--red); -webkit-text-fill-color: var(--red);
+  filter: drop-shadow(0 0 12px rgba(255, 0, 85, 0.6));
+}
+.tagline { margin: 18px 0 8px; opacity: 0.7; font-size: 15px; letter-spacing: 1px; max-width: 300px; }
+
+.btn {
+  pointer-events: auto; margin-top: 22px;
+  padding: 15px 46px; font-family: var(--font); font-size: 20px; font-weight: 800;
+  letter-spacing: 3px; text-transform: uppercase; cursor: pointer;
+  color: #05010f; border: none; border-radius: 16px;
+  background: linear-gradient(180deg, var(--green), #00b45f);
+  box-shadow: 0 0 30px rgba(0, 255, 136, 0.5), inset 0 -4px 0 rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s;
+}
+.btn:active { transform: scale(0.95); }
+.btn.ghost {
+  background: transparent; color: var(--blue);
+  border: 1px solid rgba(0, 225, 255, 0.4); box-shadow: none;
+  font-size: 15px; padding: 12px 30px; margin-top: 14px;
+}
+
+.legend {
+  margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px;
+  font-size: 12px; opacity: 0.8; max-width: 340px; text-align: left;
+}
+.legend span { display: flex; align-items: center; gap: 7px; }
+.legend b { width: 16px; height: 16px; border-radius: 4px; display: inline-block; flex: none; box-shadow: 0 0 8px currentColor; }
+
+.over-title { font-size: 40px; font-weight: 800; color: var(--red); text-shadow: 0 0 20px rgba(255, 0, 85, 0.6); }
+#overMsg { margin: 10px 0 4px; opacity: 0.8; font-size: 15px; max-width: 300px; }
+.scoregrid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px 30px;
+  margin: 22px 0 4px;
+}
+.scoregrid .big { font-size: 44px; font-weight: 800; color: var(--green); line-height: 1; }
+.scoregrid .lbl { font-size: 11px; letter-spacing: 2px; opacity: 0.6; text-transform: uppercase; }
+
+.credit { position: fixed; bottom: 6px; width: 100%; text-align: center; font-size: 10px; opacity: 0.3; z-index: 11; letter-spacing: 1px; }

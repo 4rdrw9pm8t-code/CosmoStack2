@@ -1,0 +1,594 @@
+/* =========================================================================
+ * GALACTIC STACK: CHAOS CARGO
+ * game.js — çekirdek oyun motoru: durum makinesi, fizik, kesim, combo, juice
+ * ========================================================================= */
+(function (global) {
+  'use strict';
+  const U = global.GS.U;
+  const Cargo = global.GS.Cargo;
+  const PAL = Cargo.PAL;
+
+  // Sabit mantıksal çözünürlük (fizik bu koordinatlarda çalışır)
+  const W = 480, H = 800;
+  const BLOCK_H = 30;
+  const BASE_W = 116;
+  const MIN_W = 8;              // bu genişliğin altına düşülemez
+  const PERFECT_EPS = 5;        // mükemmel hizalama toleransı (px)
+  const RAIL_Y = 74;
+  const HANG_TOP_Y = 150;       // salınan kutunun üst kenarı
+  const DESIRED_TOP_Y = 470;    // kule tepesinin hedef ekran Y'si
+  const REGEN_AT_COMBO = 3;     // kaç perfect'te genişleme/kalkan
+  const REGEN_AMOUNT = 16;      // her regen'de eklenen genişlik
+
+  const STATE = { MENU: 'menu', AIMING: 'aiming', DROPPING: 'dropping', OVER: 'over' };
+
+  class Game {
+    constructor(audio, particles) {
+      this.audio = audio;
+      this.particles = particles;
+      this.W = W; this.H = H;
+      this.best = parseInt(localStorage.getItem('gs_best') || '0', 10) || 0;
+      this.onScore = null; this.onOver = null; this.onState = null;
+      this.reset(true);
+    }
+
+    reset(toMenu) {
+      const seed = (Date.now() & 0xffffffff) >>> 0;
+      this.rng = U.makeRng(seed);
+      this.bg = new global.GS.Background(U.makeRng(seed ^ 0x9e3779b1));
+      this.particles.clear();
+
+      this.blocks = [{ x: W / 2, w: BASE_W, type: Cargo.TYPES.metal, cut: 0 }];
+      this.floor = 0;
+      this.score = 0;
+      this.combo = 0;
+      this.bestCombo = 0;
+      this.perfects = 0;
+      this.lives = 3;
+      this.shield = false;
+      this.camIndex = 0;
+
+      // juice
+      this.shake = 0; this.shakeX = 0; this.shakeY = 0;
+      this.flash = 0; this.flashColor = '#ffffff';
+      this.t = 0;
+
+      // sway / stabilize
+      this.stabilizeTimer = 0;
+      this.swayX = 0;
+
+      // çevre
+      this.wind = 0; this.windTarget = 0; this.windTimer = 3;
+      this.meteors = [];
+      this.meteorTimer = 6;
+      this.jolt = 0; this.joltV = 0;
+
+      // combo popup
+      this.popup = null;
+
+      this.state = toMenu ? STATE.MENU : STATE.AIMING;
+      if (!toMenu) this._spawnActive();
+      this._setState(this.state);
+    }
+
+    start() {
+      if (this.state !== STATE.MENU && this.state !== STATE.OVER) return;
+      this.reset(false);
+    }
+
+    _setState(s) { this.state = s; if (this.onState) this.onState(s); }
+
+    // --- yardımcı ekran koordinatı ---------------------------------------
+    screenYtop(i) { return DESIRED_TOP_Y + (this.camIndex - i) * BLOCK_H; }
+
+    // zorluk eğrisi
+    _amplitude() { return U.clamp(U.map(this.floor, 0, 45, W * 0.14, W * 0.44), W * 0.14, W * 0.46); }
+    _swingSpeed(type) {
+      let s = U.clamp(U.map(this.floor, 0, 45, 1.5, 3.3), 1.5, 3.6);
+      if (type && type.id === 'liquid') s *= 1.25;
+      return s;
+    }
+
+    _spawnActive() {
+      const top = this.blocks[this.blocks.length - 1];
+      const type = Cargo.pickType(this.rng, this.floor + 1);
+      this.active = {
+        w: top.w,
+        type,
+        phase: this.rng() * Math.PI * 2,
+        x: W / 2,
+        y: HANG_TOP_Y,
+        vy: 0,
+      };
+      this.jolt = 0; this.joltV = 0;
+    }
+
+    // --- girdi -----------------------------------------------------------
+    onTap() {
+      this.audio.resume();
+      if (this.state === STATE.MENU || this.state === STATE.OVER) { this.start(); return; }
+      if (this.state !== STATE.AIMING) return;
+      // bırak
+      this.active.vy = 4;
+      this._setState(STATE.DROPPING);
+    }
+
+    // --- kule stabilizasyonu (anti-graviti kargo) ------------------------
+    stabilizeTower(sec) { this.stabilizeTimer = Math.max(this.stabilizeTimer, sec); }
+
+    // --- ana güncelleme --------------------------------------------------
+    update(dt) {
+      dt = Math.min(dt, 1 / 30); // spiral of death koruması
+      this.t += dt;
+      this.bg.update(dt);
+      this.particles.update(dt);
+
+      // kamera yumuşak takip
+      this.camIndex = U.approach(this.camIndex, this.blocks.length - 1, dt, 6);
+
+      // juice sönümleme
+      this.shake = U.approach(this.shake, 0, dt, 6);
+      const sm = this.shake;
+      this.shakeX = (this.rng() * 2 - 1) * sm;
+      this.shakeY = (this.rng() * 2 - 1) * sm;
+      this.flash = U.approach(this.flash, 0, dt, 8);
+      if (this.stabilizeTimer > 0) this.stabilizeTimer -= dt;
+      if (this.popup) { this.popup.life -= dt; if (this.popup.life <= 0) this.popup = null; }
+
+      // kule sallanması (canlı kule) — stabilize'de donar
+      const instab = U.clamp(
+        U.map(this.floor, 0, 60, 0.1, 1) * 0.6 +
+        (1 - this.blocks[this.blocks.length - 1].w / BASE_W) * 0.5, 0, 1.2);
+      const swaySpd = 1.1 + this.floor * 0.01;
+      let targetSway = Math.sin(this.t * swaySpd) * instab * 10;
+      if (this.stabilizeTimer > 0) targetSway = 0;
+      this.swayX = U.approach(this.swayX, targetSway, dt, this.stabilizeTimer > 0 ? 8 : 3);
+
+      // rüzgar
+      if (this.floor >= 8) {
+        this.windTimer -= dt;
+        if (this.windTimer <= 0) {
+          this.windTimer = U.range(this.rng, 2.5, 5);
+          this.windTarget = U.range(this.rng, -1, 1) * U.map(this.floor, 8, 60, 0.4, 1.4);
+        }
+        this.wind = U.approach(this.wind, this.windTarget, dt, 1.2);
+      }
+
+      // meteorlar
+      this._updateMeteors(dt);
+
+      if (this.state === STATE.AIMING) this._updateAiming(dt);
+      else if (this.state === STATE.DROPPING) this._updateDropping(dt);
+    }
+
+    _updateAiming(dt) {
+      const a = this.active;
+      a.phase += this._swingSpeed(a.type) * dt;
+      // jolt yayı (meteor darbesi geri yaylanır)
+      const k = 60, c = 6;
+      const acc = -k * this.jolt - c * this.joltV;
+      this.joltV += acc * dt; this.jolt += this.joltV * dt;
+
+      const swing = this._amplitude() * Math.sin(a.phase);
+      const typeSway = a.type.swayFn ? a.type.swayFn(a.phase) : 0;
+      a.x = W / 2 + swing + typeSway + this.jolt;
+    }
+
+    _updateDropping(dt) {
+      const a = this.active;
+      a.vy += 46 * dt;           // yerçekimi
+      a.y += a.vy * BLOCK_H * dt;
+      // uzay rüzgarı düşerken yatay sapma verir
+      a.x += this.wind * 26 * dt;
+
+      const targetTop = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
+      if (a.y >= targetTop) {
+        a.y = targetTop;
+        this._resolvePlacement();
+      }
+    }
+
+    // --- yerleşim & kesim çözümü -----------------------------------------
+    _resolvePlacement() {
+      const a = this.active;
+      const below = this.blocks[this.blocks.length - 1];
+      const aLeft = a.x - a.w / 2, aRight = a.x + a.w / 2;
+      const bLeft = below.x - below.w / 2, bRight = below.x + below.w / 2;
+      const nl = Math.max(aLeft, bLeft), nr = Math.min(aRight, bRight);
+      const overlap = nr - nl;
+      const offset = a.x - below.x;
+
+      // tam ıskalama → kule tamamlanamaz
+      if (overlap <= 0) {
+        if (this.shield) { // kalkan tam ıskayı kurtarır: alt kutuya hizala
+          this._consumeShield(below);
+          this._commit(below.x, below.w, a.type, false);
+          return;
+        }
+        this._tumbleAndOver(a);
+        return;
+      }
+
+      const isPerfect = Math.abs(offset) <= PERFECT_EPS;
+
+      // kırılgan kargo: mükemmel değilse patlar
+      if (a.type.risk === 'fragile' && !isPerfect) {
+        if (this.shield) {
+          this._consumeShield(below);
+          this._commit((nl + nr) / 2, overlap, a.type, false);
+          return;
+        }
+        this._explodeFragile(a);
+        return;
+      }
+
+      if (isPerfect) {
+        this._perfectPlace(below, a);
+      } else {
+        this._cutPlace(a, below, nl, nr, overlap, aLeft, aRight, bLeft, bRight);
+      }
+    }
+
+    _perfectPlace(below, a) {
+      this.combo++;
+      this.perfects++;
+      this.bestCombo = Math.max(this.bestCombo, this.combo);
+      this.audio.perfect(this.combo);
+      this._haptic(15);
+      const cx = below.x;
+      const topY = this.screenYtop(this.blocks.length - 1) - BLOCK_H + BLOCK_H / 2;
+      this.particles.perfect(cx, topY, PAL.gold);
+      this.flash = 0.5; this.flashColor = PAL.gold;
+      this.shake = Math.max(this.shake, 3);
+      this._popup(this.combo >= 2 ? `PERFECT ×${this.combo}` : 'PERFECT', PAL.gold);
+
+      let w = below.w;
+      // combo ödülü: genişleme + kalkan
+      if (this.combo > 0 && this.combo % REGEN_AT_COMBO === 0) {
+        w = Math.min(BASE_W, below.w + REGEN_AMOUNT);
+        this.shield = true;
+        this.audio.shield();
+        this.particles.perfect(cx, topY, PAL.blue);
+        this._popup('KALKAN + GENİŞLEME!', PAL.blue);
+      }
+      this._commit(cx, w, a.type, true);
+    }
+
+    _cutPlace(a, below, nl, nr, overlap, aLeft, aRight, bLeft, bRight) {
+      // kalkan varsa kesimi emer (genişlik korunur)
+      if (this.shield) {
+        this._consumeShield(below);
+        this._commit((nl + nr) / 2, Math.min(a.w, below.w), a.type, false);
+        return;
+      }
+      this.combo = 0;
+      this.audio.slice();
+      this._haptic(30);
+      const cx = (nl + nr) / 2;
+      const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
+
+      // kesilen parça(lar)ı düşen debris olarak fırlat
+      if (aLeft < bLeft) this._spawnDebris(aLeft, nl, topScreen, a.type, -1);
+      if (aRight > bRight) this._spawnDebris(nr, aRight, topScreen, a.type, 1);
+
+      const sliceX = aLeft < bLeft ? nl : nr;
+      this.particles.slice(sliceX, topScreen + BLOCK_H / 2, PAL.red);
+      this.flash = 0.25; this.flashColor = PAL.red;
+      this.shake = Math.max(this.shake, 5);
+
+      this._commit(cx, overlap, a.type, false);
+
+      if (overlap < 22) this._popup('KIL PAYI!', PAL.red);
+    }
+
+    _consumeShield(below) {
+      this.shield = false;
+      this.audio.shield();
+      this._popup('KALKAN KULLANILDI', PAL.blue);
+      const topY = this.screenYtop(this.blocks.length - 1) - BLOCK_H + BLOCK_H / 2;
+      this.particles.perfect(below.x, topY, PAL.blue);
+      this.flash = 0.3; this.flashColor = PAL.blue;
+      this.combo = 0;
+    }
+
+    _commit(cx, w, type, perfect) {
+      w = Math.max(MIN_W, w);
+      this.blocks.push({ x: cx, w, type, cut: 0, born: this.t, panic: 0 });
+      this.floor++;
+      this.score = this.floor;
+      if (!perfect) { this.audio.place(); this._haptic(12); }
+      if (type.onPlace) type.onPlace(this);
+      if (this.floor > this.best) { this.best = this.floor; localStorage.setItem('gs_best', String(this.best)); }
+      if (this.onScore) this.onScore(this);
+      // sıradaki kutu
+      this._spawnActive();
+      this._setState(STATE.AIMING);
+    }
+
+    _spawnDebris(l, r, topScreen, type, dir) {
+      const w = r - l;
+      if (w <= 0.5) return;
+      // debris'i basit parçacık kümesi olarak ele al (düşer)
+      this.particles.spawn({
+        x: (l + r) / 2, y: topScreen + BLOCK_H / 2,
+        vx: dir * (1 + Math.random() * 2), vy: -1,
+        life: 1.4, maxLife: 1.4, size: Math.max(6, w * 0.5),
+        color: type.color, gravity: 0.5, drag: 0.99, shape: 'rect', glow: true,
+      });
+      for (let i = 0; i < 5; i++) {
+        this.particles.spawn({
+          x: (l + r) / 2, y: topScreen + BLOCK_H / 2,
+          vx: dir * (1 + Math.random() * 2), vy: -Math.random() * 2,
+          life: 1 + Math.random(), maxLife: 2, size: 2 + Math.random() * 3,
+          color: type.color, gravity: 0.4, drag: 0.98, shape: 'rect',
+        });
+      }
+    }
+
+    _explodeFragile(a) {
+      this.audio.boom();
+      this._haptic(80);
+      const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H + BLOCK_H / 2;
+      this.particles.explosion(a.x, topScreen);
+      this.flash = 0.7; this.flashColor = PAL.red;
+      this.shake = Math.max(this.shake, 14);
+      this.lives--;
+      this._popup('PATLAMA! -1 CAN', PAL.red);
+      if (this.lives <= 0) { this._gameOver(); return; }
+      // canlıysa aynı katı yeni kutuyla tekrar dener
+      this._spawnActive();
+      this._setState(STATE.AIMING);
+      if (this.onScore) this.onScore(this);
+    }
+
+    _tumbleAndOver(a) {
+      this.audio.miss();
+      this._haptic(60);
+      // kutuyu düşen debris olarak göster
+      const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
+      this.particles.spawn({
+        x: a.x, y: topScreen + BLOCK_H / 2,
+        vx: U.sign(a.x - W / 2) * 2 + this.wind, vy: -2,
+        life: 2.5, maxLife: 2.5, size: a.w * 0.5, color: a.type.color,
+        gravity: 0.5, drag: 0.995, shape: 'rect', vr: (Math.random() - 0.5) * 0.3, rot: 0,
+      });
+      this.shake = Math.max(this.shake, 8);
+      this._gameOver();
+    }
+
+    _gameOver() {
+      this._setState(STATE.OVER);
+      if (this.onOver) this.onOver(this);
+    }
+
+    _popup(text, color) { this.popup = { text, color, life: 1.1, born: this.t }; }
+    _haptic(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
+
+    // --- meteorlar -------------------------------------------------------
+    _updateMeteors(dt) {
+      if (this.floor >= 14) {
+        this.meteorTimer -= dt;
+        if (this.meteorTimer <= 0) {
+          this.meteorTimer = U.range(this.rng, 3, 6.5);
+          const fromLeft = this.rng() > 0.5;
+          this.meteors.push({
+            x: fromLeft ? -30 : W + 30,
+            y: U.range(this.rng, HANG_TOP_Y - 40, HANG_TOP_Y + 60),
+            vx: (fromLeft ? 1 : -1) * U.range(this.rng, 220, 340),
+            vy: U.range(this.rng, -20, 40),
+            r: U.range(this.rng, 6, 12),
+            hit: false,
+          });
+        }
+      }
+      for (let i = this.meteors.length - 1; i >= 0; i--) {
+        const m = this.meteors[i];
+        m.x += m.vx * dt; m.y += m.vy * dt;
+        // salınan kutuya çarpma
+        if (!m.hit && this.state === STATE.AIMING && this.active) {
+          const a = this.active;
+          if (Math.abs(m.x - a.x) < a.w / 2 + m.r && Math.abs(m.y - (a.y + BLOCK_H / 2)) < BLOCK_H) {
+            m.hit = true;
+            this.joltV += U.sign(m.vx) * 40; // ani salınım darbesi
+            this.shake = Math.max(this.shake, 6);
+            this.particles.slice(m.x, m.y, PAL.gold);
+            this._haptic(20);
+          }
+        }
+        if (m.x < -60 || m.x > W + 60 || m.y > H + 60) this.meteors.splice(i, 1);
+      }
+    }
+
+    // =====================================================================
+    // ÇİZİM
+    // =====================================================================
+    draw(ctx) {
+      ctx.clearRect(0, 0, W, H);
+      const camScrollPx = this.camIndex * BLOCK_H;
+      this.bg.draw(ctx, W, H, this.floor, camScrollPx);
+
+      // kule + aktif kutu ortak sallanma/sarsıntı ötelemesi
+      ctx.save();
+      ctx.translate(this.shakeX + this.swayX, this.shakeY);
+
+      this._drawTower(ctx);
+      if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawActive(ctx);
+      this.particles.draw(ctx);
+
+      ctx.restore();
+
+      // çevre (öteleme dışında)
+      this._drawWind(ctx);
+      this._drawMeteors(ctx);
+
+      // flash
+      if (this.flash > 0.01) {
+        ctx.fillStyle = U.rgba(this.flashColor, this.flash * 0.35);
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // vinç (sabit ekran üstü)
+      if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawCrane(ctx);
+
+      // combo popup
+      if (this.popup) this._drawPopup(ctx);
+    }
+
+    _drawTower(ctx) {
+      const n = this.blocks.length;
+      // sadece görünür blokları çiz
+      for (let i = 0; i < n; i++) {
+        const b = this.blocks[i];
+        const yTop = this.screenYtop(i);
+        if (yTop > H + 60) continue;
+        if (yTop + BLOCK_H < -60) break;
+        const isTop = i === n - 1;
+        // canlı kule paniği: sway büyükse pencerelerdeki uzaylılar panikler
+        const panic = U.clamp(Math.abs(this.swayX) / 8, 0, 1);
+        Cargo.drawCargo(ctx, b.x - b.w / 2, yTop, b.w, BLOCK_H, b.type, {
+          windows: b.w > 40, panic, t: this.t,
+        });
+        // tepe bloğun kalkan aurası
+        if (isTop && this.shield) {
+          const cx = b.x, cy = yTop + BLOCK_H / 2;
+          ctx.save();
+          ctx.globalAlpha = 0.6 + 0.3 * Math.sin(this.t * 6);
+          ctx.strokeStyle = PAL.blue; ctx.lineWidth = 2.5;
+          ctx.shadowColor = PAL.blue; ctx.shadowBlur = 16;
+          U.roundRect(ctx, b.x - b.w / 2 - 6, yTop - 6, b.w + 12, BLOCK_H + 12, 10);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      // taban zemin çizgisi
+      const groundY = this.screenYtop(0) + BLOCK_H;
+      if (groundY < H + 40 && this.floor < 8) {
+        ctx.strokeStyle = U.rgba(PAL.blue, 0.25);
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
+      }
+    }
+
+    _drawActive(ctx) {
+      const a = this.active;
+      const x = a.x - a.w / 2;
+      // yer gölgesi (hedef hizalama yardımcısı)
+      const below = this.blocks[this.blocks.length - 1];
+      const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
+      const off = Math.abs(a.x - below.x);
+      const good = off <= PERFECT_EPS;
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = good ? U.rgba(PAL.gold, 0.9) : U.rgba(PAL.white, 0.25);
+      ctx.lineWidth = good ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y + BLOCK_H);
+      ctx.lineTo(a.x, topScreen + BLOCK_H);
+      ctx.stroke();
+      ctx.restore();
+
+      Cargo.drawCargo(ctx, x, a.y, a.w, BLOCK_H, a.type, { glow: true, t: this.t });
+    }
+
+    _drawCrane(ctx) {
+      const a = this.active;
+      // ray
+      ctx.save();
+      ctx.strokeStyle = U.rgba(PAL.blue, 0.5);
+      ctx.lineWidth = 4;
+      ctx.shadowColor = PAL.blue; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.moveTo(0, RAIL_Y); ctx.lineTo(W, RAIL_Y); ctx.stroke();
+      ctx.shadowBlur = 0;
+      // dikmeler
+      ctx.strokeStyle = U.rgba(PAL.blue, 0.2);
+      ctx.lineWidth = 2;
+      for (let x = 20; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, RAIL_Y); ctx.stroke(); }
+      ctx.restore();
+
+      // troley
+      const tx = a.x + this.shakeX + this.swayX;
+      ctx.save();
+      ctx.fillStyle = U.mix(PAL.blue, '#0a2030', 0.4);
+      U.roundRect(ctx, tx - 16, RAIL_Y - 8, 32, 14, 4);
+      ctx.fill();
+      ctx.strokeStyle = PAL.blue; ctx.lineWidth = 1.5; ctx.stroke();
+
+      // elektromanyetik ışın (sadece salınırken)
+      if (this.state === STATE.AIMING) {
+        const bx = a.x + this.shakeX + this.swayX;
+        const grad = ctx.createLinearGradient(0, RAIL_Y, 0, a.y);
+        grad.addColorStop(0, U.rgba(PAL.blue, 0.8));
+        grad.addColorStop(1, U.rgba(PAL.green, 0.5));
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 3 + Math.sin(this.t * 20) * 1;
+        ctx.shadowColor = PAL.blue; ctx.shadowBlur = 12;
+        ctx.beginPath();
+        // hafif zigzag manyetik his
+        const steps = 6;
+        for (let i = 0; i <= steps; i++) {
+          const yy = U.lerp(RAIL_Y + 6, a.y, i / steps);
+          const jitter = i === 0 || i === steps ? 0 : Math.sin(this.t * 25 + i) * 2;
+          if (i === 0) ctx.moveTo(bx + jitter, yy); else ctx.lineTo(bx + jitter, yy);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawWind(ctx) {
+      if (Math.abs(this.wind) < 0.15) return;
+      ctx.save();
+      ctx.globalAlpha = U.clamp(Math.abs(this.wind) * 0.4, 0, 0.4);
+      ctx.strokeStyle = PAL.white; ctx.lineWidth = 1.5;
+      const dir = U.sign(this.wind);
+      for (let i = 0; i < 10; i++) {
+        const y = (i * 83 + (this.t * 120 * Math.abs(this.wind)) % 800) % H;
+        const len = 18 + Math.abs(this.wind) * 22;
+        ctx.beginPath();
+        ctx.moveTo((i * 57) % W, y);
+        ctx.lineTo((i * 57) % W + dir * len, y + 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawMeteors(ctx) {
+      ctx.save();
+      for (const m of this.meteors) {
+        // kuyruk
+        const tg = ctx.createLinearGradient(m.x, m.y, m.x - U.sign(m.vx) * 40, m.y);
+        tg.addColorStop(0, U.rgba(PAL.gold, 0.9));
+        tg.addColorStop(1, U.rgba(PAL.red, 0));
+        ctx.strokeStyle = tg; ctx.lineWidth = m.r;
+        ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - U.sign(m.vx) * 40, m.y - m.vy * 0.1); ctx.stroke();
+        ctx.fillStyle = U.mix(PAL.gold, '#ffffff', 0.3);
+        ctx.shadowColor = PAL.gold; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawPopup(ctx) {
+      const p = this.popup;
+      const k = 1 - p.life / 1.1;
+      const y = DESIRED_TOP_Y - 70 - k * 40;
+      const scale = U.easeOutBack(U.clamp(k * 3, 0, 1));
+      ctx.save();
+      ctx.globalAlpha = U.clamp(p.life * 1.6, 0, 1);
+      ctx.translate(W / 2, y);
+      ctx.scale(scale, scale);
+      ctx.font = 'bold 30px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.strokeText(p.text, 0, 0);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color; ctx.shadowBlur = 18;
+      ctx.fillText(p.text, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  Game.W = W; Game.H = H; Game.STATE = STATE;
+  global.GS = global.GS || {};
+  global.GS.Game = Game;
+})(window);
