@@ -255,7 +255,7 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
     <button class="btn ghost" id="overHome">Home</button>
   </div>
 
-  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · 3D prototype v0.6</div>
+  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · 3D prototype v0.7</div>
 <script>
 /* ===== vendor/three.min.js ===== */
 /**
@@ -710,6 +710,13 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
         new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 }));
       this.targetRing.visible = false; this.tower.add(this.targetRing);
 
+      // vertical centre guide (plumb line at world x=0) — reads the tower's drift
+      // from true centre so the balance is legible; brightens as instability rises.
+      const gpts = [new T.Vector3(0, -BH, 0), new T.Vector3(0, 60, 0)];
+      this.centerGuide = new T.Line(new T.BufferGeometry().setFromPoints(gpts),
+        new T.LineBasicMaterial({ color: 0x3fe0d0, transparent: true, opacity: 0.12 }));
+      this.centerGuide.raycast = function () {}; this.scene.add(this.centerGuide);
+
       // claw + tractor beam
       this.claw = this._makeClaw(); this.tower.add(this.claw);
 
@@ -823,10 +830,19 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
     continueRun() {
       if (this.state !== 'over' || this.continues <= 0) return false;
       this.continues--; this.lives = Math.max(this.lives, 1); this.shield = true; this.combo = 0;
-      this.lean *= 0.3; this.stabilize = 1.6; this.flash = 0.4;
+      // catch the fall: un-tumble the tower and shed unstable top floors until safe
+      for (const b of this.blocks) { b.tumble = null; b.mesh.rotation.set(0, 0, 0); b.mesh.scale.set(1, 1, 1); }
+      while (this.blocks.length > 1 && Math.abs(this.blocks[this.blocks.length - 1].x) > LEAN_LIMIT * 0.6) {
+        const b = this.blocks.pop(); this.tower.remove(b.mesh); this.floor = Math.max(0, this.floor - 1);
+      }
+      this._restack();
+      this.lean = this.blocks[this.blocks.length - 1].x;
+      this.stabilize = 1.6; this.flash = 0.4;
       this._spawnActive(); this.state = 'aiming'; if (this.onState) this.onState(this.state); if (this.onScore) this.onScore(this);
       return true;
     }
+    // snap every block back to its committed slot (used after a caught topple)
+    _restack() { for (let i = 0; i < this.blocks.length; i++) { const b = this.blocks[i]; b.mesh.position.set(b.x, i * BH + BH / 2, 0); } }
 
     _code() { const L = 'ABCDEFGHJKLMNPRSTXYZ'; const r = this.rng; return U.pick(r, L.split('')) + U.pick(r, L.split('')) + '-' + (10 + Math.floor(r() * 89)); }
 
@@ -889,27 +905,36 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       this._updateParts(dt);
       if (this.hitStop > 0) { this.hitStop -= dt; this._render(); return; }
 
-      // lean → wobble (height-weighted rigid tilt), calms on stabilize
+      // Instability = how far the tower top has drifted from the base centre.
+      // The lean is shown by the blocks' real positions (a staircase); we do NOT
+      // rotate the aiming frame, so dropping stays logical. Instability only adds a
+      // gentle camera wobble as juice.
       this.instab = U.clamp(Math.abs(this.lean) / LEAN_LIMIT, 0, 1);
-      const wSpd = 1.5 + this.floor * 0.006 + this.instab * 4;
-      let targetWob = Math.sin(this.t * wSpd) * (0.02 + this.instab * 0.10);
+      const wSpd = 1.4 + this.floor * 0.006 + this.instab * 3;
+      let targetWob = Math.sin(this.t * wSpd) * this.instab * 0.12;
       if (this.stabilize > 0) targetWob = 0;
       this.wobble = U.approach(this.wobble, targetWob, dt, this.stabilize > 0 ? 8 : 5);
-      const leanAngle = -(U.clamp(this.lean, -LEAN_LIMIT, LEAN_LIMIT) * 0.16 + this.wobble);
-      this.tower.rotation.z = U.approach(this.tower.rotation.z, leanAngle, dt, 10);
+      this.tower.rotation.z = 0;
+      if (this.centerGuide) {
+        const playing = this.state === 'aiming' || this.state === 'dropping';
+        this.centerGuide.visible = playing;
+        this.centerGuide.material.opacity = 0.1 + this.instab * 0.4;
+        this.centerGuide.material.color.setHex(this.instab > 0.72 ? 0xff3d6e : this.instab > 0.4 ? 0xffcf4d : 0x3fe0d0);
+      }
 
       if (this.state === 'aiming') this._aim(dt);
       else if (this.state === 'dropping') this._drop(dt);
 
-      // camera follow — look just above the top so the incoming block + top sit
-      // in the upper-centre and the tower recedes below (classic stacker framing)
+      // camera follows the top; pans slightly toward the lean so a drifting tower
+      // stays framed, but the swing centre stays at world x=0 (stable aiming).
       const topY = this.blocks.length * BH;
       this.camYt = topY - 0.15;
       this.camY = U.approach(this.camY, this.camYt, dt, 4.5);
+      this.camLeanX = U.approach(this.camLeanX || 0, this.lean * 0.2, dt, 4);
       const sx = (this.fxRng() * 2 - 1) * this.shake, sy = (this.fxRng() * 2 - 1) * this.shake;
-      const orb = Math.sin(this.t * 0.3) * 0.35;
-      this.camera.position.set(2.1 + orb + sx, this.camY + 0.85 + sy, 9.4);
-      this.camera.lookAt(0, this.camY, 0);
+      const orb = Math.sin(this.t * 0.3) * 0.3;
+      this.camera.position.set(2.0 + orb + this.wobble + this.camLeanX + sx, this.camY + 0.85 + sy, 9.4);
+      this.camera.lookAt(this.camLeanX, this.camY, 0);
       this.key.target.position.set(0, this.camY - 1.5, 0);
       this.key.position.set(-6, this.camY + 10, 6);
 
@@ -966,43 +991,61 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       this.tower.add(m); this.parts.push({ mesh: m, vx: 0, vy: -0.004, life: 0.3, inTower: true });
     }
 
+    // Logic: the block lands where you drop it (full size).
+    //  • It must sit on the block below — hang off by more than MAX_OVERHANG → it
+    //    tips off and the tower is lost.
+    //  • The tower's balance = the TOP block's drift from the base centre (x=0).
+    //    Drift past LEAN_LIMIT → it topples. Keep dropping near centre to stay safe;
+    //    if you've drifted, correct by dropping back toward centre.
     _resolve() {
       const a = this.active, below = this.blocks[this.blocks.length - 1];
-      const offset = a.x - below.x;
+      const offset = a.x - below.x;              // vs the block below (overlap / perfect)
       const perfect = Math.abs(offset) <= PERFECT_EPS;
+
+      // fragile detonates on a non-perfect drop
       if (a.type.fragile && !perfect) {
         if (this.shield) { this._consumeShield(); this._commit(below.x, a, false); return; }
         this._explode(a); return;
       }
+      // hangs off the block below → falls off (shield snaps it back onto the block)
+      if (Math.abs(offset) > MAX_OVERHANG) {
+        if (this.shield) { this._consumeShield(); this._commit(below.x, a, false); return; }
+        this._topple(a, offset, false); return;
+      }
+      // shield auto-aligns any other imperfect drop
       if (!perfect && this.shield) { this._consumeShield(); this._commit(below.x, a, false); return; }
-      if (Math.abs(offset) > MAX_OVERHANG) { this._topple(a, offset); return; }
-      if (perfect) this._perfect(below, a); else this._lean(below, a, offset);
+
+      const landX = perfect ? below.x : a.x;      // perfect snaps exactly onto the block below
+      if (perfect) this._perfect(below, a, landX);
+      else this._lean(below, a, landX);
     }
 
-    _leanGain() { return U.clamp(U.map(this.floor, 0, 8, 0.3, 0.6), 0.3, 0.6); }
-
-    _perfect(below, a) {
+    _perfect(below, a, landX) {
       this.combo++; this.perfects++; this.bestCombo = Math.max(this.bestCombo, this.combo);
       Audio.perfect(this.combo); this._haptic(15);
       this.flash = 0.5; this.shake = Math.max(this.shake, 0.05);
-      const wasLean = Math.abs(this.lean) > 0.2; this.lean *= 0.5;
-      this._popup(wasLean ? 'STEADIED!' : (this.combo >= 2 ? 'PERFECT ×' + this.combo : 'PERFECT'));
-      // every 5th perfect charges a GOLDEN cargo for the next drop
+      this._popup(this.combo >= 2 ? 'PERFECT ×' + this.combo : 'PERFECT');
       if (this.combo % 5 === 0) { this.nextGolden = true; this._popup('GOLD CHARGED!'); }
-      this._commit(below.x, a, true);
-      if (this.combo % REGEN_AT_COMBO === 0) { this.shield = true; this.lean *= 0.4; Audio.shield(); }
+      this._commit(landX, a, true);            // lean unchanged (aligned with the block below)
+      if (this.combo % REGEN_AT_COMBO === 0) { this.shield = true; Audio.shield(); }
+      this._checkTopple(false);
     }
 
-    _lean(below, a, offset) {
-      this.combo = 0; Audio.place(); this._haptic(24);
-      this.shake = Math.max(this.shake, 0.03 + Math.abs(offset) * 0.05);
-      const prev = Math.abs(this.lean);
-      this.lean += offset * this._leanGain();
-      const now = Math.abs(this.lean);
-      this._commit(below.x + offset, a, false);
-      if (now > LEAN_LIMIT) { this._topple(a, offset, true); return; }
-      if (now > LEAN_LIMIT * 0.72) { this._popup('WOBBLING!'); this.flash = Math.max(this.flash, 0.25); this._haptic(40); }
-      else if (now < prev - 0.05) this._popup('BALANCED!');
+    _lean(below, a, landX) {
+      this.combo = 0; Audio.place(); this._haptic(22);
+      this.shake = Math.max(this.shake, 0.03 + Math.abs(landX - below.x) * 0.05);
+      const prevDrift = Math.abs(this.lean);
+      this._commit(landX, a, false);           // lean := landX (top's drift from centre)
+      const nowDrift = Math.abs(this.lean);
+      if (this._checkTopple(true)) return;
+      if (nowDrift > LEAN_LIMIT * 0.72) { this._popup('WOBBLING!'); this.flash = Math.max(this.flash, 0.25); this._haptic(40); }
+      else if (nowDrift < prevDrift - 0.05) this._popup('BALANCED!');
+    }
+
+    // topple if the tower has drifted too far from the base centre
+    _checkTopple() {
+      if (Math.abs(this.lean) > LEAN_LIMIT) { this._topple(null, this.lean, true); return true; }
+      return false;
     }
 
     _consumeShield() { this.shield = false; Audio.shield(); this._popup('SHIELD USED'); this.flash = 0.3; this.combo = 0; }
@@ -1016,6 +1059,7 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       const mesh = a.mesh; mesh.position.set(x, i * BH + BH / 2, 0); mesh.rotation.y = 0; mesh.receiveShadow = true;
       this.tower.add(mesh);
       this.blocks.push({ x, type, mesh, born: this.t, mats: a.mats, pop: 1 });
+      this.lean = x;                            // tower balance = top block's drift from centre
       this.floor++;
       let earn = 5 + (perfect ? 10 * Math.max(1, this.combo) : 0);
       // landing shockwave + dust

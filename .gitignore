@@ -2,3 +2,11 @@ node_modules/
 scratch_*
 *.log
 .DS_Store
+
+# local test scaffolding
+verify_shot.mjs
+logic.mjs
+scratch_*.png
+node_modules/
+package.json
+package-lock.json
