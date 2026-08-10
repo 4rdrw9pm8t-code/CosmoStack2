@@ -34,9 +34,30 @@
       this.reset(true);
     }
 
+    _resolveSeed() {
+      if (this.fixedSeed != null) return (this.fixedSeed >>> 0);
+      try {
+        const q = new URLSearchParams(global.location ? global.location.search : '');
+        const s = q.get('seed');
+        if (s != null && s !== '') {
+          const n = parseInt(s, 10);
+          if (!isNaN(n)) return (n >>> 0);
+        }
+      } catch (e) { /* location yoksa sorun değil */ }
+      return (Date.now() & 0xffffffff) >>> 0;
+    }
+
     reset(toMenu) {
-      const seed = (Date.now() & 0xffffffff) >>> 0;
+      // Enjekte edilebilir seed: (1) this.fixedSeed, (2) URL ?seed=, (3) saat.
+      // Seed sabitlenirse tüm oyun (kargo türü, salınım, rüzgar, meteor) birebir tekrarlanır
+      // → "günün seed'i" / replay / leaderboard doğrulaması. (crane-swing Open Q #1)
+      const seed = this._resolveSeed();
+      this.seed = seed;
+      // GAMEPLAY rng: sadece oyun-belirleyici çekilişler (tür, faz, rüzgar, meteor, kozmetik).
       this.rng = U.makeRng(seed);
+      // FX rng: yalnızca kozmetik/juice (ekran sarsıntısı, debris) — her KARE çekiliş buradan
+      // gelir, böylece gameplay rng akışı kare sayısına/FPS'e bağlanmaz. (crane-swing Open Q #2)
+      this.fxRng = U.makeRng((seed ^ 0x1b56c4e9) >>> 0);
       this.bg = new global.GS.Background(U.makeRng(seed ^ 0x9e3779b1));
       this.particles.clear();
 
@@ -157,8 +178,8 @@
       // juice sönümleme
       this.shake = U.approach(this.shake, 0, dt, 6);
       const sm = this.shake;
-      this.shakeX = (this.rng() * 2 - 1) * sm;
-      this.shakeY = (this.rng() * 2 - 1) * sm;
+      this.shakeX = (this.fxRng() * 2 - 1) * sm;
+      this.shakeY = (this.fxRng() * 2 - 1) * sm;
       this.flash = U.approach(this.flash, 0, dt, 8);
       if (this.stabilizeTimer > 0) this.stabilizeTimer -= dt;
       if (this.popup) { this.popup.life -= dt; if (this.popup.life <= 0) this.popup = null; }
@@ -197,7 +218,12 @@
       const acc = -k * this.jolt - c * this.joltV;
       this.joltV += acc * dt; this.jolt += this.joltV * dt;
 
-      const swing = this._amplitude() * Math.sin(a.phase);
+      // Efektif amplitüdü, modül grafiği ekran kenarını taşmayacak şekilde sınırla.
+      // Bütçe: yarı-genişlik + tür sway'i (~14) + jolt payı (~8) + kenar boşluğu.
+      // (crane-swing Open Q #4) — kesim mantığı hâlâ merkez a.x kullanır, oynanış değişmez.
+      const maxAmp = W / 2 - a.w / 2 - 24;
+      const amp = Math.min(this._amplitude(), Math.max(20, maxAmp));
+      const swing = amp * Math.sin(a.phase);
       const typeSway = a.type.swayFn ? a.type.swayFn(a.phase) : 0;
       a.x = W / 2 + swing + typeSway + this.jolt;
     }
@@ -342,18 +368,19 @@
     _spawnDebris(l, r, topScreen, type, dir) {
       const w = r - l;
       if (w <= 0.5) return;
+      const rnd = this.fxRng; // kozmetik → fx kanalı (gameplay rng'yi kirletme)
       // debris'i basit parçacık kümesi olarak ele al (düşer)
       this.particles.spawn({
         x: (l + r) / 2, y: topScreen + BLOCK_H / 2,
-        vx: dir * (1 + Math.random() * 2), vy: -1,
+        vx: dir * (1 + rnd() * 2), vy: -1,
         life: 1.4, maxLife: 1.4, size: Math.max(6, w * 0.5),
         color: type.color, gravity: 0.5, drag: 0.99, shape: 'rect', glow: true,
       });
       for (let i = 0; i < 5; i++) {
         this.particles.spawn({
           x: (l + r) / 2, y: topScreen + BLOCK_H / 2,
-          vx: dir * (1 + Math.random() * 2), vy: -Math.random() * 2,
-          life: 1 + Math.random(), maxLife: 2, size: 2 + Math.random() * 3,
+          vx: dir * (1 + rnd() * 2), vy: -rnd() * 2,
+          life: 1 + rnd(), maxLife: 2, size: 2 + rnd() * 3,
           color: type.color, gravity: 0.4, drag: 0.98, shape: 'rect',
         });
       }
@@ -384,7 +411,7 @@
         x: a.x, y: topScreen + BLOCK_H / 2,
         vx: U.sign(a.x - W / 2) * 2 + this.wind, vy: -2,
         life: 2.5, maxLife: 2.5, size: a.w * 0.5, color: a.type.color,
-        gravity: 0.5, drag: 0.995, shape: 'rect', vr: (Math.random() - 0.5) * 0.3, rot: 0,
+        gravity: 0.5, drag: 0.995, shape: 'rect', vr: (this.fxRng() - 0.5) * 0.3, rot: 0,
       });
       this.shake = Math.max(this.shake, 8);
       this._gameOver();

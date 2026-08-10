@@ -238,20 +238,20 @@ release the module. No UX spec screen required for this system.
 
 ## Open Questions
 
-Technical findings from the gameplay-programmer feasibility pass — none block the prototype,
-all matter for a determinism/replay claim and the Unity port (Faz 2):
+Technical findings from the gameplay-programmer feasibility pass. **All four addressed in code
+2026-08-10** (verified via automated browser test: deterministic seed, fx-isolation, on-screen
+bounds all pass). Residual work is the Unity-port fixed-timestep item.
 
-1. **RNG is not reproducible run-to-run.** `reset()` seeds from `Date.now()`. For "günün seed'i"
-   / replay, the seed must be injectable. *Owner: crane-swing/core. Target: before Faz 4 leaderboards.*
-2. **Framerate-coupled RNG stream.** Juice draws (`shakeX/shakeY`) pull from the same `this.rng`
-   every frame, so hazard/meteor/wind timing depends on frame count → 60 vs 120 fps diverge from
-   the same seed. Fix: give juice its own RNG channel or make consumption frame-count-independent.
-   *Target: before any seeded/competitive mode.*
-3. **`Math.random` leaks.** `_spawnDebris`, `_tumbleAndOver`, and the `_makeCosmetic` fallback use
-   `Math.random()` directly, bypassing the seed (cosmetic/debris only, but breaks bit-exact replay).
-4. **Amplitude edge-clip.** The `W*0.46` clamp does not budget for `w/2 + typeSway + jolt`; a wide
-   or liquid or just-jolted module can visually clip the screen edge at max height. Fix option:
-   clamp to `W*0.46 − w/2` or lower the cap. *Cosmetic; verify on narrow devices.*
-
-> These are candidates for a `/architecture-decision` (RNG determinism channel) and a small code
-> fix (amplitude clamp). Flagged, not silently accepted.
+1. ✅ **RNG reproducibility.** Seed is now injectable: `game.fixedSeed`, URL `?seed=<n>`, else
+   `Date.now()`. `_resolveSeed()` — enables "günün seed'i" / replay. *Verified: same seed → identical
+   cargo sequence.*
+2. ✅ **Framerate-coupled RNG (mitigated).** Per-frame juice draws (`shakeX/shakeY`, debris) moved
+   to a **separate `this.fxRng` channel**, so the gameplay `this.rng` stream is no longer consumed
+   every frame. *Verified: heavy shake draws do not alter the gameplay sequence.* **Residual:** full
+   FPS-independence for wind/meteor *timers* still needs fixed-timestep simulation → **Unity port
+   (Faz 2)** item, not a rAF-build fix. Candidate `/architecture-decision`.
+3. ✅ **`Math.random` leaks removed.** `_spawnDebris` and `_tumbleAndOver` now draw from `this.fxRng`;
+   `_makeCosmetic` uses the seeded `this.rng`. No bare `Math.random()` on the gameplay path.
+4. ✅ **Amplitude edge-clip fixed.** Effective amplitude clamped to `W/2 − w/2 − 24` (budgets
+   half-width + typeSway + jolt). *Verified: worst case (full-width liquid @ floor 45) stays within
+   [12, 470] px on a 480px stage.* Landing still uses center `a.x` — no gameplay change.
