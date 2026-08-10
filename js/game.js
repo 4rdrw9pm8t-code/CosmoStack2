@@ -480,7 +480,7 @@
         // canlı kule paniği: sway büyükse balkondaki karakterler panikler
         const panic = U.clamp(Math.abs(this.swayX) / 6, 0, 1);
         Cargo.drawCargo(ctx, b.x - b.w / 2, yTop, b.w, BLOCK_H, b.type, {
-          mode: 'habitat', cosmetic: b.cosmetic, panic, t: this.t,
+          mode: 'habitat', zoneStyle: Cargo.styleForFloor(i), cosmetic: b.cosmetic, panic, t: this.t,
         });
         // tepe bloğun kalkan aurası
         if (isTop && this.shield) {
@@ -521,7 +521,7 @@
       ctx.stroke();
       ctx.restore();
 
-      Cargo.drawCargo(ctx, x, a.y, a.w, BLOCK_H, a.type, { mode: 'crate', cosmetic: a.cosmetic, glow: true, t: this.t });
+      Cargo.drawCargo(ctx, x, a.y, a.w, BLOCK_H, a.type, { mode: 'delivery', zoneStyle: Cargo.styleForFloor(this.floor + 1), cosmetic: a.cosmetic, glow: true, t: this.t });
     }
 
     _drawCrane(ctx) {

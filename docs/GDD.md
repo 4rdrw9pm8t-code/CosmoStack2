@@ -100,11 +100,15 @@ derin uzaya tırmanır. Referans görselinden türeyen sıcak-gece paleti.
 Geçişler yumuşak renk-karışımıyla (blend) yapılır; paralaks yıldız alanı ve gök cisimleri
 kamera kaydırmasına göre farklı hızlarda kayar (derinlik hissi).
 
-### Görsel yön (referans-güdümlü)
-- **Sanat tarzı:** Elle-çizilmiş chunky çizgi-roman siluetleri + kalın outline, cel-shade — *Apple Arcade temizliği* ama kişilikli.
-- **Asılı kargo → yerleşik ev dönüşümü:** Vinçteki sandık temiz endüstriyeldir (XJ-42 etiketi, yeşil kutu glifi, cyan kelepçeler, magenta şerit, yıpranmış çelik); **yerleşince** balkonlu bir **yaşam modülüne** dönüşür — içinde uzaylı/robot/astronot yaşar.
+### Görsel yön (referans-güdümlü) — "ev katları, evden uzaya"
+- **Sanat tarzı:** Elle-çizilmiş chunky çizgi-roman siluetleri + kalın outline, cel-shade — *Apple Arcade temizliği* ama kişilikli, cozy.
+- **Kule = büyüyen bina:** Her yerleşen modül bir **bina katıdır** (konteyner değil). Mimari yükseldikçe değişir:
+  - **home (0–15):** cozy ev katları — sıcak sarı ışıklı pencereler (içinde silüetler), kapı, çiçeklikli balkon, eğimli saçak, terracotta/ahşap tonları.
+  - **apt (15–40):** apartman blokları — pencere ızgarası, çatı klima üniteleri + anten, soğuk beton cepheler.
+  - **pod (40+):** uzay habitat pod'ları — cyan lomboz pencereler, panel ışıkları, anten.
+- **Teslim → kat dönüşümü:** Vinçten inen parça "teslim edilen bir oda"dır (büyük pencere + kapı + tür rozeti); yerleşince o zonun mimarisine bürünüp içi dolu bir kata dönüşür.
 - **Robotik pençe + tractor beam:** Mafsallı kavrayıcı kutuyu tutar; cyan enerji konisi ve halkalarla bırakır.
-- **Karakterler:** Kule sallandıkça balkondaki sakinler panikleyip kollarını kaldırır; sakinken el sallar (canlı kule).
+- **Karakterler:** Her katta pencerede silüet + balkonda uzaylı/robot/astronot; kule sallandıkça panikleyip kollarını kaldırır, sakinken el sallar (canlı kule).
 
 ---
 

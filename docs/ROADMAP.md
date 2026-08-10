@@ -23,7 +23,7 @@
 - [x] 5 kargo türü (standart, canlı, sıvı, anti-graviti, patlayıcı)
 - [x] Çevre: uzay rüzgarı + meteorlar
 - [x] 4 atmosfer bölgesi (koloni yüzeyi → yörünge → derin uzay → olay ufku)
-- [x] **Referans-güdümlü sanat:** karakterli yaşam modülleri (balkon uzaylı/robot/astronot), asılı-sandık→ev dönüşümü, **robotik pençe + tractor beam**, halkalı gezegen, uzay istasyonları, dok platformları
+- [x] **Referans-güdümlü sanat "evden uzaya":** kule = büyüyen bina — ev katları → apartman → uzay pod'ları (yükseklikle değişen mimari), her katta pencere silüeti + balkon karakteri, teslim-oda→kat dönüşümü, **robotik pençe + tractor beam**, halkalı gezegen, uzay istasyonları, dok platformları
 - [x] Juice: sarsıntı, flaş, parçacık, haptik, prosedürel ses
 - [x] Çerçeveli sci-fi HUD (KARGO/KREDİ 🪐), **kredi ekonomisi** (localStorage)
 - [x] Menü / HUD / oyun sonu + rekor (localStorage)

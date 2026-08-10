@@ -45,19 +45,24 @@
   U.pick = (rng, arr) => arr[(rng() * arr.length) | 0];
 
   // --- Renk yardımcıları ---------------------------------------------------
-  U.rgba = (hex, a) => {
-    const h = hex.replace('#', '');
-    const r = parseInt(h.substring(0, 2), 16);
-    const g = parseInt(h.substring(2, 4), 16);
-    const b = parseInt(h.substring(4, 6), 16);
-    return `rgba(${r},${g},${b},${a})`;
+  // Hem "#rrggbb"/"#rgb" hem "rgb(r,g,b)" girişini [r,g,b] olarak ayrıştırır
+  U.parseColor = (c) => {
+    if (Array.isArray(c)) return c;
+    if (typeof c !== 'string') return [255, 255, 255];
+    const s = c.trim();
+    if (s[0] === '#') {
+      let h = s.slice(1);
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      return [parseInt(h.substring(0, 2), 16), parseInt(h.substring(2, 4), 16), parseInt(h.substring(4, 6), 16)];
+    }
+    const m = s.match(/rgba?\(([^)]+)\)/i);
+    if (m) { const p = m[1].split(',').map((v) => parseFloat(v)); return [p[0] | 0, p[1] | 0, p[2] | 0]; }
+    return [255, 255, 255];
   };
-  U.mix = (hexA, hexB, t) => {
-    const pa = hexA.replace('#', ''), pb = hexB.replace('#', '');
-    const ra = parseInt(pa.substring(0, 2), 16), ga = parseInt(pa.substring(2, 4), 16), ba = parseInt(pa.substring(4, 6), 16);
-    const rb = parseInt(pb.substring(0, 2), 16), gb = parseInt(pb.substring(2, 4), 16), bb = parseInt(pb.substring(4, 6), 16);
-    const r = Math.round(U.lerp(ra, rb, t)), g = Math.round(U.lerp(ga, gb, t)), b = Math.round(U.lerp(ba, bb, t));
-    return `rgb(${r},${g},${b})`;
+  U.rgba = (col, a) => { const [r, g, b] = U.parseColor(col); return `rgba(${r},${g},${b},${a})`; };
+  U.mix = (colA, colB, t) => {
+    const a = U.parseColor(colA), b = U.parseColor(colB);
+    return `rgb(${Math.round(U.lerp(a[0], b[0], t))},${Math.round(U.lerp(a[1], b[1], t))},${Math.round(U.lerp(a[2], b[2], t))})`;
   };
 
   // --- Yuvarlatılmış dikdörtgen path ---------------------------------------
