@@ -1,0 +1,156 @@
+# Entity Registry — Galactic Stack: Chaos Cargo
+# Cross-system "locked facts". GDD'ler bu değerlerle çelişemez; farklı değer gerekiyorsa
+# önce çatışma yüzeye çıkarılır. Kaynak: js/game.js, js/cargo.js (prototype v0.1).
+
+constants:
+  - name: BLOCK_H
+    value: 46
+    unit: px
+    source: stack-and-cut
+    referenced_by: [crane-swing, tower-architecture, camera-follow]
+  - name: BASE_W
+    value: 132
+    unit: px
+    source: stack-and-cut
+    referenced_by: [combo-shield]
+  - name: MIN_W
+    value: 10
+    unit: px
+    source: stack-and-cut
+    referenced_by: []
+  - name: PERFECT_EPS
+    value: 5
+    unit: px
+    source: stack-and-cut
+    referenced_by: [combo-shield, cargo-types, crane-swing]
+  - name: MAX_CENTER_SPEED
+    value: 560
+    unit: px/s
+    source: crane-swing
+    referenced_by: []
+    note: "Perfect fairness guard: amp*angularSpeed is capped so per-frame step <10px band; perfects stay catchable at high floors"
+  # --- Balance model (v0.3 pivot: no cutting; blocks keep full width) ---
+  - name: LEAN_LIMIT
+    value: 100
+    unit: px
+    source: stack-and-balance
+    referenced_by: []
+    note: "|lean| (dynamic tower drift) past which the tower topples. Forgiving; a perfect drop halves lean (recovery)."
+  - name: MAX_OVERHANG
+    value: 96
+    unit: px
+    source: stack-and-balance
+    referenced_by: []
+    note: "A badly missed drop (single-drop offset beyond this) falls off immediately."
+  - name: LEAN_GAIN
+    value: "0.3–0.6"
+    unit: factor
+    source: stack-and-balance
+    referenced_by: []
+    note: "Fraction of a drop's offset added to lean; ramps 0.3→0.6 over floors 0→8 (forgiving onboarding)."
+  - name: REGEN_AT_COMBO
+    value: 3
+    unit: combo
+    source: combo-shield
+    referenced_by: [credits-economy]
+  - name: REGEN_AMOUNT
+    value: 16
+    unit: px
+    source: combo-shield
+    referenced_by: []
+  - name: START_LIVES
+    value: 3
+    unit: lives
+    source: lives-fail
+    referenced_by: [hud-ui, cargo-types]
+  - name: WIND_START_FLOOR
+    value: 8
+    unit: floor
+    source: environment-hazards
+    referenced_by: [difficulty-curve]
+  - name: METEOR_START_FLOOR
+    value: 14
+    unit: floor
+    source: environment-hazards
+    referenced_by: [difficulty-curve]
+  - name: ZONE_THRESHOLDS
+    value: [15, 40]
+    unit: floor
+    source: tower-architecture
+    referenced_by: [background-atmosphere]
+    note: "home <15, apt 15-40, pod >=40; background bölgeleri de bu eşiklere yakın"
+
+formulas:
+  - name: swing_amplitude
+    expression: "clamp(map(floor, 0, 45, W*0.14, W*0.44), W*0.14, W*0.46)"
+    variables: [floor, W]
+    output: "0.14W – 0.46W px"
+    source: crane-swing
+    referenced_by: [difficulty-curve]
+  - name: swing_speed
+    expression: "clamp(map(floor, 0, 45, 1.5, 3.3), 1.5, 3.6) * (liquid ? 1.25 : 1)"
+    variables: [floor, cargo_is_liquid]
+    output: "1.5 – 3.6 rad/s"
+    source: crane-swing
+    referenced_by: [difficulty-curve, cargo-types]
+  - name: credit_earn
+    expression: "5 + (perfect ? 10 * max(1, combo) : 0)"
+    variables: [perfect, combo]
+    output: "5 (normal) / 15+ (perfect)"
+    source: credits-economy
+    referenced_by: [hud-ui]
+  - name: chaos_probability
+    expression: "clamp(map(floor, 4, 60, 0.15, 0.62), 0.15, 0.62)"
+    variables: [floor]
+    output: "0.15 – 0.62"
+    source: cargo-types
+    referenced_by: [difficulty-curve]
+
+cargo_types:
+  - name: metal
+    weight: 1.0
+    sway: 0
+    accent: "#3fe0d0"
+    source: cargo-types
+    referenced_by: [crane-swing, stack-and-cut]
+  - name: living
+    weight: 1.0
+    sway: "sin(t*7.3)*10 + sin(t*2.1)*4"
+    accent: "#4fe07a"
+    source: cargo-types
+    referenced_by: [crane-swing]
+  - name: liquid
+    weight: 0.55
+    sway: "sin(t*3.7 + sin(t*1.3))*14"
+    speed_mult: 1.25
+    accent: "#7fe9ff"
+    source: cargo-types
+    referenced_by: [crane-swing]
+  - name: blackhole
+    weight: 1.3
+    sway: 0
+    on_place: "stabilizeTower(2.0s)"
+    accent: "#c08bff"
+    source: cargo-types
+    referenced_by: [stack-and-cut]
+  - name: fragile
+    weight: 0.9
+    sway: 0
+    risk: "not-perfect -> explode -> -1 life"
+    accent: "#ff5d3d"
+    source: cargo-types
+    referenced_by: [lives-fail, stack-and-cut]
+
+zones:
+  - name: home
+    floors: "0-15"
+    architecture: "cozy ev katı (sıcak pencere, kapı, çiçeklikli balkon, saçak)"
+    source: tower-architecture
+  - name: apt
+    floors: "15-40"
+    architecture: "apartman bloğu (pencere ızgarası, çatı klima + anten)"
+    source: tower-architecture
+  - name: pod
+    floors: "40+"
+    architecture: "uzay habitat pod'u (cyan lomboz, panel ışıkları, anten)"
+    source: tower-architecture
