@@ -7,16 +7,18 @@
   const U = global.GS.U;
   const Cargo = global.GS.Cargo;
   const PAL = Cargo.PAL;
+  const MAT_CYAN = Cargo.MAT.cyan;
+  const MAT_MAGENTA = Cargo.MAT.magenta;
 
   // Sabit mantıksal çözünürlük (fizik bu koordinatlarda çalışır)
   const W = 480, H = 800;
-  const BLOCK_H = 30;
-  const BASE_W = 116;
-  const MIN_W = 8;              // bu genişliğin altına düşülemez
+  const BLOCK_H = 46;           // karakterli yaşam modülleri için daha yüksek
+  const BASE_W = 132;
+  const MIN_W = 10;             // bu genişliğin altına düşülemez
   const PERFECT_EPS = 5;        // mükemmel hizalama toleransı (px)
-  const RAIL_Y = 74;
-  const HANG_TOP_Y = 150;       // salınan kutunun üst kenarı
-  const DESIRED_TOP_Y = 470;    // kule tepesinin hedef ekran Y'si
+  const RAIL_Y = 62;
+  const HANG_TOP_Y = 168;       // salınan kutunun üst kenarı
+  const DESIRED_TOP_Y = 430;    // kule tepesinin hedef ekran Y'si
   const REGEN_AT_COMBO = 3;     // kaç perfect'te genişleme/kalkan
   const REGEN_AMOUNT = 16;      // her regen'de eklenen genişlik
 
@@ -38,9 +40,11 @@
       this.bg = new global.GS.Background(U.makeRng(seed ^ 0x9e3779b1));
       this.particles.clear();
 
-      this.blocks = [{ x: W / 2, w: BASE_W, type: Cargo.TYPES.metal, cut: 0 }];
+      this.blocks = [{ x: W / 2, w: BASE_W, type: Cargo.TYPES.metal, cut: 0, born: 0, cosmetic: this._makeCosmetic(Cargo.TYPES.metal) }];
       this.floor = 0;
       this.score = 0;
+      this.credits = parseInt(localStorage.getItem('gs_credits') || '0', 10) || 0;
+      this.runCredits = 0;
       this.combo = 0;
       this.bestCombo = 0;
       this.perfects = 0;
@@ -89,6 +93,29 @@
       return s;
     }
 
+    _makeCosmetic(type) {
+      const L = 'ABCDEFGHJKLMNPRSTXYZ';
+      const rng = this.rng || Math.random;
+      const code = U.pick(rng, L.split('')) + U.pick(rng, L.split('')) + '-' +
+        (10 + Math.floor(rng() * 89));
+      const kinds = ['alien', 'robot', 'astro'];
+      // canlı kargoda uzaylı ağırlıklı
+      const charKind = type && type.id === 'living'
+        ? (rng() < 0.7 ? 'alien' : U.pick(rng, kinds))
+        : U.pick(rng, kinds);
+      return {
+        code,
+        charKind,
+        windowKind: U.pick(rng, kinds),
+        charSide: rng() < 0.5 ? 1 : 0,
+        hasBalcony: rng() < 0.72,
+        phase: rng() * Math.PI * 2,
+        streak: Math.floor(rng() * 100),
+        // gövde ton çeşitliliği (referanstaki tan/gri/mavi/mor karışımı)
+        bodyTint: U.pick(rng, ['#8f99a8', '#9c8f7a', '#7c8a9c', '#8a8498', '#94867a']),
+      };
+    }
+
     _spawnActive() {
       const top = this.blocks[this.blocks.length - 1];
       const type = Cargo.pickType(this.rng, this.floor + 1);
@@ -99,6 +126,7 @@
         x: W / 2,
         y: HANG_TOP_Y,
         vy: 0,
+        cosmetic: this._makeCosmetic(type),
       };
       this.jolt = 0; this.joltV = 0;
     }
@@ -293,9 +321,15 @@
 
     _commit(cx, w, type, perfect) {
       w = Math.max(MIN_W, w);
-      this.blocks.push({ x: cx, w, type, cut: 0, born: this.t, panic: 0 });
+      const cos = this.active ? this.active.cosmetic : this._makeCosmetic(type);
+      this.blocks.push({ x: cx, w, type, cut: 0, born: this.t, panic: 0, cosmetic: cos });
       this.floor++;
       this.score = this.floor;
+      // kredi ekonomisi: kat +5, perfect +10 (combo çarpanıyla)
+      const earn = 5 + (perfect ? 10 * Math.max(1, this.combo) : 0);
+      this.runCredits += earn;
+      this.credits += earn;
+      localStorage.setItem('gs_credits', String(this.credits));
       if (!perfect) { this.audio.place(); this._haptic(12); }
       if (type.onPlace) type.onPlace(this);
       if (this.floor > this.best) { this.best = this.floor; localStorage.setItem('gs_best', String(this.best)); }
@@ -443,10 +477,10 @@
         if (yTop > H + 60) continue;
         if (yTop + BLOCK_H < -60) break;
         const isTop = i === n - 1;
-        // canlı kule paniği: sway büyükse pencerelerdeki uzaylılar panikler
-        const panic = U.clamp(Math.abs(this.swayX) / 8, 0, 1);
+        // canlı kule paniği: sway büyükse balkondaki karakterler panikler
+        const panic = U.clamp(Math.abs(this.swayX) / 6, 0, 1);
         Cargo.drawCargo(ctx, b.x - b.w / 2, yTop, b.w, BLOCK_H, b.type, {
-          windows: b.w > 40, panic, t: this.t,
+          mode: 'habitat', cosmetic: b.cosmetic, panic, t: this.t,
         });
         // tepe bloğun kalkan aurası
         if (isTop && this.shield) {
@@ -487,50 +521,73 @@
       ctx.stroke();
       ctx.restore();
 
-      Cargo.drawCargo(ctx, x, a.y, a.w, BLOCK_H, a.type, { glow: true, t: this.t });
+      Cargo.drawCargo(ctx, x, a.y, a.w, BLOCK_H, a.type, { mode: 'crate', cosmetic: a.cosmetic, glow: true, t: this.t });
     }
 
     _drawCrane(ctx) {
       const a = this.active;
-      // ray
-      ctx.save();
-      ctx.strokeStyle = U.rgba(PAL.blue, 0.5);
-      ctx.lineWidth = 4;
-      ctx.shadowColor = PAL.blue; ctx.shadowBlur = 10;
-      ctx.beginPath(); ctx.moveTo(0, RAIL_Y); ctx.lineTo(W, RAIL_Y); ctx.stroke();
-      ctx.shadowBlur = 0;
-      // dikmeler
-      ctx.strokeStyle = U.rgba(PAL.blue, 0.2);
-      ctx.lineWidth = 2;
-      for (let x = 20; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, RAIL_Y); ctx.stroke(); }
-      ctx.restore();
+      const cx = a.x + this.shakeX + this.swayX; // pençe kutuyla birlikte hareket eder
+      const OUT = '#1a1622';
 
-      // troley
-      const tx = a.x + this.shakeX + this.swayX;
       ctx.save();
-      ctx.fillStyle = U.mix(PAL.blue, '#0a2030', 0.4);
-      U.roundRect(ctx, tx - 16, RAIL_Y - 8, 32, 14, 4);
-      ctx.fill();
-      ctx.strokeStyle = PAL.blue; ctx.lineWidth = 1.5; ctx.stroke();
+      // --- üst mekanik gövde (ekran üstüne sabit gantry) ---
+      ctx.fillStyle = '#2e3348'; ctx.strokeStyle = OUT; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+      U.roundRect(ctx, cx - 34, -26, 68, 34, 8); ctx.fill(); ctx.stroke();
+      // gövde ışık şeritleri
+      ctx.fillStyle = PAL.blue;
+      U.roundRect(ctx, cx - 24, -4, 48, 4, 2); ctx.fill();
+      ctx.fillStyle = MAT_MAGENTA;
+      U.roundRect(ctx, cx - 12, -18, 24, 3, 1.5); ctx.fill();
 
-      // elektromanyetik ışın (sadece salınırken)
-      if (this.state === STATE.AIMING) {
-        const bx = a.x + this.shakeX + this.swayX;
-        const grad = ctx.createLinearGradient(0, RAIL_Y, 0, a.y);
-        grad.addColorStop(0, U.rgba(PAL.blue, 0.8));
-        grad.addColorStop(1, U.rgba(PAL.green, 0.5));
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 3 + Math.sin(this.t * 20) * 1;
-        ctx.shadowColor = PAL.blue; ctx.shadowBlur = 12;
+      // kablo
+      ctx.strokeStyle = OUT; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(cx, 8); ctx.lineTo(cx, RAIL_Y - 6); ctx.stroke();
+
+      // --- robotik pençe (mafsallı 3 parmak) ---
+      const clawY = RAIL_Y - 2;
+      // pençe tabanı
+      ctx.fillStyle = '#454f66'; ctx.strokeStyle = OUT; ctx.lineWidth = 2.4;
+      U.roundRect(ctx, cx - 16, clawY - 8, 32, 14, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = PAL.blue;
+      ctx.beginPath(); ctx.arc(cx, clawY - 1, 3, 0, Math.PI * 2); ctx.fill();
+      // parmaklar (kutuyu kavrar)
+      const grip = this.state === STATE.AIMING ? 1 : 0.4;
+      ctx.strokeStyle = OUT; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      const finger = (dx) => {
         ctx.beginPath();
-        // hafif zigzag manyetik his
-        const steps = 6;
-        for (let i = 0; i <= steps; i++) {
-          const yy = U.lerp(RAIL_Y + 6, a.y, i / steps);
-          const jitter = i === 0 || i === steps ? 0 : Math.sin(this.t * 25 + i) * 2;
-          if (i === 0) ctx.moveTo(bx + jitter, yy); else ctx.lineTo(bx + jitter, yy);
+        ctx.moveTo(cx + dx * 4, clawY + 4);
+        ctx.lineTo(cx + dx * 14, clawY + 12);
+        ctx.lineTo(cx + dx * 10 * grip, clawY + 22);
+        ctx.strokeStyle = '#5a6b86'; ctx.lineWidth = 5; ctx.stroke();
+        ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+      };
+      finger(-1); finger(1);
+      // orta parmak
+      ctx.strokeStyle = '#5a6b86'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(cx, clawY + 5); ctx.lineTo(cx, clawY + 20 * grip); ctx.stroke();
+      ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+
+      // --- tractor beam ışın konisi (salınırken) ---
+      if (this.state === STATE.AIMING) {
+        const topY = clawY + 12, botY = a.y - 2;
+        const beam = ctx.createLinearGradient(0, topY, 0, botY);
+        beam.addColorStop(0, U.rgba(MAT_CYAN, 0.55));
+        beam.addColorStop(1, U.rgba(MAT_CYAN, 0.08));
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, topY); ctx.lineTo(cx + 6, topY);
+        ctx.lineTo(cx + a.w * 0.42, botY); ctx.lineTo(cx - a.w * 0.42, botY);
+        ctx.closePath(); ctx.fill();
+        // enerji halkaları
+        ctx.strokeStyle = U.rgba(MAT_CYAN, 0.5); ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const p = ((this.t * 0.9 + i / 3) % 1);
+          const yy = U.lerp(topY, botY, p);
+          const rw = U.lerp(8, a.w * 0.4, p);
+          ctx.globalAlpha = (1 - p) * 0.6;
+          ctx.beginPath(); ctx.ellipse(cx, yy, rw, 3, 0, 0, Math.PI * 2); ctx.stroke();
         }
-        ctx.stroke();
+        ctx.globalAlpha = 1;
       }
       ctx.restore();
     }

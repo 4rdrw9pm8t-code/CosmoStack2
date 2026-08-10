@@ -19,7 +19,7 @@
   // --- DOM referansları ---
   const $ = (id) => document.getElementById(id);
   const elScore = $('score'), elBest = $('best'), elCombo = $('combo');
-  const elLives = $('lives'), elZone = $('zone');
+  const elLives = $('lives'), elZone = $('zone'), elCredits = $('credits');
   const menu = $('menu'), over = $('over');
   const overScore = $('overScore'), overBest = $('overBest');
   const overPerfect = $('overPerfect'), overCombo = $('overCombo');
@@ -63,6 +63,7 @@
   function syncHud() {
     elScore.textContent = game.floor;
     elBest.textContent = game.best;
+    elCredits.textContent = game.credits;
     elCombo.textContent = game.combo > 1 ? '×' + game.combo : '';
     elZone.textContent = game.bg.zoneName(game.floor);
     let hearts = '';

@@ -1,10 +1,13 @@
 # 🚀 Galactic Stack: Chaos Cargo
 
-**Aetheris Games** · Neon uzay-kargo istifleme oyunu · Hyper-casual / Arcade
+**Aetheris Games** · Karakterli uzay-kargo istifleme oyunu · Hyper-casual / Arcade
 
-Elektromanyetik bir vinçten sarkan uzay kargosunu tam zamanında bırak, jilet gibi
-istifle, kaotik yükleri dengede tut ve kuleni **çölden kara deliğe** kadar tırmandır.
-Bağımlılık yok, harici asset yok — saf HTML5 Canvas + JavaScript.
+Robotik bir pençeden tractor-beam ile sarkan uzay kargosunu tam zamanında bırak,
+jilet gibi istifle, kaotik yükleri dengede tut ve **koloni yüzeyinden kara deliğe**
+kadar tırmandır. Her yerleşen sandık, içinde uzaylı/robot/astronot yaşayan bir
+**yaşam modülüne** dönüşür — kule sallandıkça sakinler panikler. Elle-çizilmiş chunky
+çizgi-roman tarzı, Apple Arcade temizliğinde. Bağımlılık yok, harici asset yok —
+saf HTML5 Canvas + JavaScript, tüm görsel/ses prosedürel.
 
 ![Galactic Stack: Chaos Cargo oynanış](assets/preview.png)
 
@@ -29,8 +32,11 @@ python3 -m http.server 8000
 - **Salınım + jilet kesim:** Sinüs fiziğiyle sallanan kargo, tam oturmazsa kırmızı plazma jiletiyle kesilir.
 - **Perfect combo:** Ardışık mükemmel atışlar yükselen synth notaları çalar; 3×'te kalkan + kule genişlemesi.
 - **5 kaotik kargo türü:** standart, canlı (yalpalar), sıvı azot (hafif), anti-graviti (dondurur), patlayıcı (mükemmel ol!).
+- **Yaşayan kule:** her modülde balkonlu uzaylı/robot/astronotlar; sallantıda panikler, sakinken el sallar.
+- **Robotik pençe + tractor beam:** asılı sandık temiz endüstriyeldir, yerleşince içi dolu bir eve dönüşür.
 - **Çevre:** uzay rüzgarı düşüşü saptırır, meteorlar salınıma çarpar.
-- **3 atmosfer:** çöl gezegeni → yörünge → derin uzay (kara delik).
+- **4 atmosfer:** koloni yüzeyi (dok platformları, istasyonlar, halkalı gezegen) → yörünge → derin uzay → kara delik.
+- **Kredi ekonomisi:** kat + perfect başına kredi (🪐), kalıcı birikim — skin/yükseltme meta'sının temeli.
 - **Juice:** ekran sarsıntısı, renk flaşı, parçacıklar, prosedürel WebAudio synth, haptik titreşim.
 
 ## 📁 Proje yapısı

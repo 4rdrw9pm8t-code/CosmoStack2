@@ -67,11 +67,11 @@ SALINIM → BIRAK (tap) → KESİM/PERFECT değerlendirme → SKOR + JUICE → y
 
 | Tür | Renk | Fizik davranışı | Tetikleyici |
 |---|---|---|---|
-| **Standart** | Mavi `#00e1ff` | Öngörülebilir salınım | Her zaman (ilk 4 kat garanti) |
-| **Canlı Kargo** | Yeşil `#00ff88` | İçindeki yaratık koşar → yüksek frekanslı ikincil sinüs, ağırlık merkezi kayar | Kat 4+ |
+| **Standart** | Cyan `#3fe0d0` | Öngörülebilir salınım | Her zaman (ilk 4 kat garanti) |
+| **Canlı Kargo** | Yeşil `#4fe07a` | İçindeki yaratık koşar → yüksek frekanslı ikincil sinüs, ağırlık merkezi kayar | Kat 4+ |
 | **Sıvı Azot** | Buz mavisi | Çok hafif (ağırlık 0.55), düzensiz yalpalama, salınım %25 hızlı | Kat 4+ |
 | **Anti-Graviti** | Mor `#b06bff` | Yerleştiğinde kuleyi **2 sn dondurur** (nefes anı) | Kat 4+ (nadir) |
-| **Patlayıcı** | Kırmızı `#ff0055` | Mükemmele yakın oturmazsa **patlar → -1 can** | Kat 4+ (nadir) |
+| **Patlayıcı** | Kırmızı `#ff3d6e` | Mükemmele yakın oturmazsa **patlar → -1 can** | Kat 4+ (nadir) |
 
 **Zorluk eğrisi:** Özel kargo olasılığı kat ile `%15 → %62` arasında artar (`chaos = map(floor, 4, 60)`).
 
@@ -85,15 +85,26 @@ SALINIM → BIRAK (tap) → KESİM/PERFECT değerlendirme → SKOR + JUICE → y
 
 ---
 
-## 7. İlerleme & Atmosfer (arka plan katmanları)
+## 7. İlerleme & Atmosfer (arka plan katmanları) — "evden uzaya"
+
+Tema: oyuncu **koloni yüzeyinde** başlar, kargo modüllerini istifleyerek yörüngeye ve
+derin uzaya tırmanır. Referans görselinden türeyen sıcak-gece paleti.
 
 | Kat | Bölge | Atmosfer |
 |---|---|---|
-| 0–20 | **Çöl Gezegeni** | Turuncu ufuk silueti, alacakaranlık gradyanı |
-| 20–50 | **Yörünge** | Yıldızlar belirir, uzay istasyonu mavisi |
-| 50+ | **Derin Uzay** | Uzak gezegenler, halkalı gök cisimleri, arkada dönen kara delik girdabı |
+| 0–15 | **Koloni Yüzeyi** | Kumul silueti, yan **dok platformları** (ön plan çerçevesi), orta planda **uzay istasyonları** (saucer/kule/gemi), gökte **halkalı gezegen** |
+| 15–40 | **Yörünge** | Yüzey geri çekilir, yıldız alanı yoğunlaşır, istasyonlar süzülür |
+| 40–70 | **Derin Uzay** | Uzak gezegenler, koyu kozmik gradyan |
+| 70+ | **Olay Ufku** | Arkada dönen **kara delik** girdabı |
 
-Geçişler yumuşak renk-karışımıyla (blend) yapılır; paralaks yıldız alanı kamera kaydırmasına göre kayar.
+Geçişler yumuşak renk-karışımıyla (blend) yapılır; paralaks yıldız alanı ve gök cisimleri
+kamera kaydırmasına göre farklı hızlarda kayar (derinlik hissi).
+
+### Görsel yön (referans-güdümlü)
+- **Sanat tarzı:** Elle-çizilmiş chunky çizgi-roman siluetleri + kalın outline, cel-shade — *Apple Arcade temizliği* ama kişilikli.
+- **Asılı kargo → yerleşik ev dönüşümü:** Vinçteki sandık temiz endüstriyeldir (XJ-42 etiketi, yeşil kutu glifi, cyan kelepçeler, magenta şerit, yıpranmış çelik); **yerleşince** balkonlu bir **yaşam modülüne** dönüşür — içinde uzaylı/robot/astronot yaşar.
+- **Robotik pençe + tractor beam:** Mafsallı kavrayıcı kutuyu tutar; cyan enerji konisi ve halkalarla bırakır.
+- **Karakterler:** Kule sallandıkça balkondaki sakinler panikleyip kollarını kaldırır; sakinken el sallar (canlı kule).
 
 ---
 
@@ -113,7 +124,8 @@ Hyper-casual'da retention'ın %50'si his kalitesindedir. Uygulananlar:
 
 ## 9. Skor & Meta (prototip + hedef)
 
-- **Skor = kat sayısı.** `localStorage`'da rekor tutulur.
+- **Skor = kat sayısı** (HUD'da "KARGO"). `localStorage`'da rekor tutulur.
+- **Kredi ekonomisi:** her yerleşen kat +5 kredi, her Perfect +10×combo kredi (HUD'da "KREDİ" 🪐, kalıcı olarak `localStorage`'da birikir) → skin/yükseltme meta'sının temeli.
 - İzlenen istatistikler: toplam Perfect, en iyi combo, ulaşılan bölge, can.
 - **Hedef meta (yol haritası):** günlük görevler, liderlik tabloları, kargo skinleri, vinç yükseltmeleri, sezon geçişi.
 
@@ -152,9 +164,9 @@ Hyper-casual'da retention'ın %50'si his kalitesindedir. Uygulananlar:
 
 | Parametre | Değer | Not |
 |---|---|---|
-| Blok yüksekliği | 30 px | Sabit |
-| Taban genişliği | 116 px | Başlangıç |
-| Minimum genişlik | 8 px | Altına inilemez |
+| Blok/modül yüksekliği | 46 px | Karakter+balkon için |
+| Taban genişliği | 132 px | Başlangıç |
+| Minimum genişlik | 10 px | Altına inilemez |
 | Perfect toleransı | 5 px | Combo için |
 | Combo→ödül eşiği | 3 | Kalkan + genişleme |
 | Genişleme miktarı | +16 px | Taban ile sınırlı |
@@ -171,7 +183,7 @@ Bu parametreler `js/game.js` üstünde tek yerde toplanmıştır → dengeleme k
 ## 13. Erişilebilirlik & Ayarlar
 
 - Ses aç/kapa (kalıcı).
-- Yüksek kontrastlı neon palet, büyük dokunma hedefleri.
+- Yüksek kontrastlı palet + kalın outline, büyük dokunma hedefleri.
 - **Yol haritası:** renk körü modu (kargo türlerine desen/glif eklenmiş — zaten glif var), haptik aç/kapa, sol/sağ el düzeni.
 
 ---

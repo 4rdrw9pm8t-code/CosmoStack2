@@ -2,12 +2,14 @@
  * GALACTIC STACK: CHAOS CARGO — arayüz / neon tema
  * ========================================================================= */
 :root {
-  --green: #00ff88;
-  --blue: #00e1ff;
-  --red: #ff0055;
+  --green: #3fe06a;
+  --blue: #33d9e6;
+  --cyan: #3fe0d0;
+  --magenta: #ff3fa0;
+  --red: #ff3d6e;
   --purple: #12092b;
-  --gold: #ffcc00;
-  --ink: #eaffff;
+  --gold: #ffcf4d;
+  --ink: #eaf6f2;
   --font: 'Rajdhani', 'Chakra Petch', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
@@ -34,41 +36,56 @@ body {
 }
 .hud-top {
   display: flex; justify-content: space-between; align-items: flex-start;
-  padding: max(14px, env(safe-area-inset-top)) 18px 0;
+  padding: max(12px, env(safe-area-inset-top)) 14px 0;
 }
-.stat { text-align: left; }
-.stat .label { font-size: 11px; letter-spacing: 2px; opacity: 0.6; text-transform: uppercase; }
-.stat .val { font-size: 15px; font-weight: 700; }
-#score {
-  font-size: 62px; font-weight: 800; line-height: 0.9;
-  text-shadow: 0 0 18px rgba(0, 255, 136, 0.7), 0 2px 0 rgba(0, 0, 0, 0.4);
-  color: #fff;
+/* referanstaki köşeleri kesik sci-fi paneller */
+.hud-panel {
+  position: relative; min-width: 116px;
+  padding: 7px 16px 8px;
+  background: linear-gradient(180deg, rgba(20, 34, 54, 0.82), rgba(10, 18, 32, 0.82));
+  border: 1.5px solid rgba(63, 224, 208, 0.55);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  box-shadow: 0 0 18px rgba(63, 224, 208, 0.12), inset 0 0 12px rgba(63, 224, 208, 0.08);
+  backdrop-filter: blur(4px);
 }
-.hud-center { text-align: center; flex: 1; }
+.hud-panel.right { text-align: right; }
+.plabel {
+  font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--cyan); opacity: 0.9; font-weight: 700;
+}
+.pval {
+  font-size: 40px; font-weight: 800; line-height: 0.92; color: #fff;
+  text-shadow: 0 0 14px rgba(63, 224, 208, 0.5), 0 2px 0 rgba(0, 0, 0, 0.4);
+  display: flex; align-items: center; gap: 8px;
+}
+.hud-panel.right .pval { justify-content: flex-end; }
+.coin { font-size: 24px; filter: drop-shadow(0 0 6px rgba(255, 207, 77, 0.6)); }
+.psub { font-size: 12px; letter-spacing: 1px; opacity: 0.7; margin-top: 3px; }
+.psub b { color: var(--cyan); }
+#lives { font-size: 18px; letter-spacing: 2px; color: var(--red); text-shadow: 0 0 8px rgba(255, 61, 110, 0.6); }
+
+.hud-mid { flex: 1; text-align: center; padding-top: 6px; }
 #zone {
-  display: inline-block; margin-top: 6px;
+  display: inline-block;
   font-size: 12px; letter-spacing: 3px; text-transform: uppercase;
-  opacity: 0.75; color: var(--blue);
+  opacity: 0.8; color: var(--cyan);
+  background: rgba(10, 18, 32, 0.5); padding: 4px 12px; border-radius: 20px;
 }
 #combo {
-  position: absolute; top: 96px; left: 50%; transform: translateX(-50%);
-  font-size: 24px; font-weight: 800; color: var(--gold);
-  text-shadow: 0 0 14px rgba(255, 204, 0, 0.8);
-}
-.hud-right { text-align: right; }
-#lives {
-  font-size: 22px; letter-spacing: 2px; color: var(--red);
-  text-shadow: 0 0 10px rgba(255, 0, 85, 0.6);
+  margin-top: 10px;
+  font-size: 26px; font-weight: 800; color: var(--gold);
+  text-shadow: 0 0 14px rgba(255, 207, 77, 0.85);
 }
 .iconbtn {
-  pointer-events: auto; margin-top: 10px;
-  background: rgba(10, 20, 40, 0.5); border: 1px solid rgba(0, 225, 255, 0.3);
-  color: var(--ink); width: 42px; height: 42px; border-radius: 12px;
-  font-size: 20px; cursor: pointer; backdrop-filter: blur(6px);
+  pointer-events: auto; position: absolute; right: 14px; top: 92px;
+  background: rgba(10, 20, 40, 0.55); border: 1px solid rgba(63, 224, 208, 0.35);
+  color: var(--ink); width: 40px; height: 40px; border-radius: 12px;
+  font-size: 19px; cursor: pointer; backdrop-filter: blur(6px);
 }
 .iconbtn:active { transform: scale(0.92); }
 
 .hud-bottom {
+  margin-top: auto;
   padding: 0 0 max(18px, env(safe-area-inset-bottom));
   text-align: center;
 }

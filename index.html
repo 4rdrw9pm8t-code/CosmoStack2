@@ -19,21 +19,22 @@
   <!-- HUD -->
   <div id="hud">
     <div class="hud-top">
-      <div class="stat hud-left">
-        <div class="label">Kat</div>
-        <div id="score">0</div>
+      <div class="hud-panel left">
+        <div class="plabel">KARGO</div>
+        <div class="pval" id="score">0</div>
+        <div class="psub">REKOR <b id="best">0</b></div>
       </div>
-      <div class="hud-center">
-        <div id="zone">Çöl Gezegeni</div>
+      <div class="hud-mid">
+        <div id="zone">Koloni Yüzeyi</div>
+        <div id="combo"></div>
       </div>
-      <div class="stat hud-right">
-        <div class="label">Rekor</div>
-        <div class="val" id="best">0</div>
-        <div id="lives">♥♥♥</div>
-        <button class="iconbtn" id="muteBtn" aria-label="Sesi kapat">🔊</button>
+      <div class="hud-panel right">
+        <div class="plabel">KREDİ</div>
+        <div class="pval"><span id="credits">0</span><span class="coin">🪐</span></div>
+        <div class="psub"><span id="lives">♥♥♥</span></div>
       </div>
     </div>
-    <div id="combo"></div>
+    <button class="iconbtn" id="muteBtn" aria-label="Sesi kapat">🔊</button>
     <div class="hud-bottom">
       <div id="hint">Bırakmak için dokun</div>
     </div>
@@ -45,12 +46,12 @@
     <p class="tagline">Elektromanyetik vinçten sarkan kargoyu tam zamanında bırak. Jilet gibi istifle, uzayın derinliklerine tırman.</p>
     <button class="btn" data-start>Başlat</button>
     <div class="legend">
-      <span><b style="color:#00e1ff;background:#00e1ff"></b> Standart — güvenilir</span>
-      <span><b style="color:#00ff88;background:#00ff88"></b> Canlı — yalpalar</span>
-      <span><b style="color:#66f0ff;background:#66f0ff"></b> Sıvı azot — hafif</span>
-      <span><b style="color:#b06bff;background:#b06bff"></b> Anti-graviti — dondurur</span>
-      <span><b style="color:#ff0055;background:#ff0055"></b> Patlayıcı — mükemmel ol!</span>
-      <span><b style="color:#ffcc00;background:#ffcc00"></b> 3× Perfect — kalkan</span>
+      <span><b style="color:#3fe0d0;background:#3fe0d0"></b> Standart — güvenilir</span>
+      <span><b style="color:#4fe07a;background:#4fe07a"></b> Canlı — yalpalar</span>
+      <span><b style="color:#7fe9ff;background:#7fe9ff"></b> Sıvı azot — hafif</span>
+      <span><b style="color:#c08bff;background:#c08bff"></b> Anti-graviti — dondurur</span>
+      <span><b style="color:#ff5d3d;background:#ff5d3d"></b> Patlayıcı — mükemmel ol!</span>
+      <span><b style="color:#ffcf4d;background:#ffcf4d"></b> 3× Perfect — kalkan</span>
     </div>
   </div>
 

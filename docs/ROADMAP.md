@@ -22,8 +22,10 @@
 - [x] Perfect + combo + yükselen synth + kalkan/genişleme
 - [x] 5 kargo türü (standart, canlı, sıvı, anti-graviti, patlayıcı)
 - [x] Çevre: uzay rüzgarı + meteorlar
-- [x] 3 atmosfer bölgesi (çöl → yörünge → derin uzay)
+- [x] 4 atmosfer bölgesi (koloni yüzeyi → yörünge → derin uzay → olay ufku)
+- [x] **Referans-güdümlü sanat:** karakterli yaşam modülleri (balkon uzaylı/robot/astronot), asılı-sandık→ev dönüşümü, **robotik pençe + tractor beam**, halkalı gezegen, uzay istasyonları, dok platformları
 - [x] Juice: sarsıntı, flaş, parçacık, haptik, prosedürel ses
+- [x] Çerçeveli sci-fi HUD (KARGO/KREDİ 🪐), **kredi ekonomisi** (localStorage)
 - [x] Menü / HUD / oyun sonu + rekor (localStorage)
 - [x] Responsive mobil web build
 - **Çıktı:** `index.html` — tarayıcıda oynanır, tanıtım/playtest demosu.

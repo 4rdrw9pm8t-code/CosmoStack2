@@ -1,153 +1,226 @@
 /* =========================================================================
  * GALACTIC STACK: CHAOS CARGO
- * background.js — yüksekliğe göre değişen paralaks atmosfer
- *   0-20 kat : çöl gezegeni yüzeyi
- *   20-50 kat: uzay istasyonu / yörünge
- *   50+ kat  : derin uzay, meteor kuşakları, kara delikler
+ * background.js — "evden uzaya" katmanlı paralaks sahne (referans yönü)
+ *   0-15  : Koloni yüzeyi (kumullar, dok platformları, istasyonlar, halkalı gezegen)
+ *   15-40 : Yörünge (yüzey geri çekilir, yıldızlar çoğalır)
+ *   40+   : Derin uzay (nebula, uzak gezegenler, kara delik)
  * ========================================================================= */
 (function (global) {
   'use strict';
   const U = global.GS.U;
+  const MAT = global.GS.Cargo.MAT;
   const PAL = global.GS.Cargo.PAL;
 
-  // Katman renk paletleri (üstten alta gradyan)
-  const ZONES = [
-    { top: '#3a1d5e', mid: '#5b2a4a', bot: '#c26a3a', name: 'Çöl Gezegeni' },   // desert dusk
-    { top: '#0a1c3a', mid: '#12294f', bot: '#1d3a6b', name: 'Yörünge' },        // station orbit
-    { top: '#050212', mid: '#0a0524', mid2: '#12092b', bot: '#1a0836', name: 'Derin Uzay' },
-  ];
+  // gece + derin uzay gradyan durakları
+  const SKY = {
+    colony: ['#15294a', '#1d3352', '#3b3a5e', '#6a5570'],
+    orbit: ['#0c1c38', '#122444', '#1a2f55', '#243a66'],
+    deep: ['#050912', '#0a1024', '#0e0a28', '#160a34'],
+  };
 
   class Background {
     constructor(rng) {
       this.rng = rng;
+      this.t = 0; this.bhPhase = 0;
       this.stars = [];
-      for (let i = 0; i < 140; i++) {
-        this.stars.push({
-          x: rng(), y: rng(),
-          z: 0.2 + rng() * 1.2, // paralaks derinliği
-          r: 0.4 + rng() * 1.6,
-          tw: rng() * Math.PI * 2,
-        });
+      for (let i = 0; i < 150; i++) {
+        this.stars.push({ x: rng(), y: rng(), z: 0.2 + rng() * 1.3, r: 0.4 + rng() * 1.7, tw: rng() * Math.PI * 2 });
       }
-      // uzak gezegenler
-      this.planets = [
-        { x: 0.78, y: 0.22, r: 46, hue: PAL.green, ring: false },
-        { x: 0.2, y: 0.4, r: 30, hue: PAL.red, ring: true },
-        { x: 0.62, y: 0.62, r: 66, hue: PAL.blue, ring: false },
+      // orta plan uzay istasyonları (siluet)
+      this.stations = [
+        { x: 0.14, y: 0.52, s: 1.0, kind: 'saucer' },
+        { x: 0.86, y: 0.44, s: 0.8, kind: 'tower' },
+        { x: 0.72, y: 0.6, s: 0.6, kind: 'ship' },
       ];
-      this.t = 0;
-      this.blackholePhase = 0;
+      this.planet = { x: 0.8, y: 0.2, r: 62 };
     }
 
-    // yükseklik → bölge karışım faktörü
-    _zoneBlend(floor) {
-      // 0..20 zone0, 20..50 zone1, 50+ zone2 — yumuşak geçiş
-      if (floor <= 20) return { a: 0, b: 1, t: U.clamp(U.map(floor, 12, 22, 0, 1), 0, 1) };
-      if (floor <= 50) return { a: 1, b: 2, t: U.clamp(U.map(floor, 42, 54, 0, 1), 0, 1) };
-      return { a: 2, b: 2, t: 1 };
+    _zone(floor) {
+      if (floor <= 15) return { a: 'colony', b: 'orbit', t: U.clamp(U.map(floor, 9, 17, 0, 1), 0, 1) };
+      if (floor <= 40) return { a: 'orbit', b: 'deep', t: U.clamp(U.map(floor, 33, 44, 0, 1), 0, 1) };
+      return { a: 'deep', b: 'deep', t: 1 };
     }
 
     zoneName(floor) {
-      if (floor < 20) return ZONES[0].name;
-      if (floor < 50) return ZONES[1].name;
-      return ZONES[2].name;
+      if (floor < 15) return 'Koloni Yüzeyi';
+      if (floor < 40) return 'Yörünge';
+      if (floor < 70) return 'Derin Uzay';
+      return 'Olay Ufku';
     }
 
-    update(dt) { this.t += dt; this.blackholePhase += dt * 0.3; }
+    update(dt) { this.t += dt; this.bhPhase += dt * 0.3; }
 
     draw(ctx, W, H, floor, camScroll) {
-      const bl = this._zoneBlend(floor);
-      const za = ZONES[bl.a], zb = ZONES[bl.b];
+      const z = this._zone(floor);
+      const A = SKY[z.a], B = SKY[z.b];
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, U.mix(za.top, zb.top, bl.t));
-      g.addColorStop(0.5, U.mix(za.mid, zb.mid, bl.t));
-      g.addColorStop(1, U.mix(za.bot, zb.bot, bl.t));
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+      g.addColorStop(0, U.mix(A[0], B[0], z.t));
+      g.addColorStop(0.42, U.mix(A[1], B[1], z.t));
+      g.addColorStop(0.72, U.mix(A[2], B[2], z.t));
+      g.addColorStop(1, U.mix(A[3], B[3], z.t));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
-      // yıldızlar (yörünge+ görünür)
-      const starVis = U.clamp(U.map(floor, 8, 24, 0, 1), 0, 1);
-      if (starVis > 0) {
-        ctx.save();
-        for (const s of this.stars) {
-          const py = ((s.y + (camScroll * 0.00018 * s.z)) % 1 + 1) % 1;
-          const tw = 0.5 + 0.5 * Math.sin(this.t * 2 + s.tw);
-          ctx.globalAlpha = starVis * (0.35 + tw * 0.65);
-          ctx.fillStyle = '#eaffff';
-          ctx.beginPath();
-          ctx.arc(s.x * W, py * H, s.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
+      // yıldızlar
+      const starVis = U.clamp(U.map(floor, 2, 16, 0.35, 1), 0.35, 1);
+      ctx.save();
+      for (const s of this.stars) {
+        const py = ((s.y + camScroll * 0.00016 * s.z) % 1 + 1) % 1;
+        const tw = 0.5 + 0.5 * Math.sin(this.t * 2 + s.tw);
+        ctx.globalAlpha = starVis * (0.3 + tw * 0.6);
+        ctx.fillStyle = '#eaf6f2';
+        ctx.beginPath(); ctx.arc(s.x * W, py * H, s.r, 0, Math.PI * 2); ctx.fill();
       }
+      ctx.restore();
 
-      // uzak gezegenler (derin uzayda)
-      const planetVis = U.clamp(U.map(floor, 30, 55, 0, 1), 0, 1);
-      if (planetVis > 0) {
-        ctx.save();
-        ctx.globalAlpha = planetVis * 0.9;
-        for (const p of this.planets) {
-          const py = ((p.y + camScroll * 0.00009) % 1.4);
-          const cx = p.x * W, cy = py * H;
-          ctx.shadowColor = p.hue; ctx.shadowBlur = 30;
-          const pg = ctx.createRadialGradient(cx - p.r * 0.3, cy - p.r * 0.3, p.r * 0.1, cx, cy, p.r);
-          pg.addColorStop(0, U.mix(p.hue, '#ffffff', 0.4));
-          pg.addColorStop(1, U.mix(p.hue, '#000000', 0.55));
-          ctx.fillStyle = pg;
-          ctx.beginPath(); ctx.arc(cx, cy, p.r, 0, Math.PI * 2); ctx.fill();
-          if (p.ring) {
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = U.rgba('#ffffff', 0.25);
-            ctx.lineWidth = 3;
-            ctx.save(); ctx.translate(cx, cy); ctx.scale(1, 0.32);
-            ctx.beginPath(); ctx.arc(0, 0, p.r * 1.7, 0, Math.PI * 2); ctx.stroke();
-            ctx.restore();
-          }
-        }
-        ctx.restore();
+      // halkalı gezegen (paralaks, yavaş yükselir)
+      this._planet(ctx, W, H, camScroll);
+
+      // orta plan istasyonlar (koloni/yörüngede)
+      const stVis = U.clamp(U.map(floor, 30, 52, 1, 0.15), 0.15, 1);
+      ctx.save();
+      ctx.globalAlpha = stVis;
+      for (const st of this.stations) {
+        const sy = st.y + camScroll * 0.00022;
+        this._station(ctx, st.x * W, (sy % 1.3) * H, st.s, st.kind);
       }
+      ctx.restore();
 
-      // kara delik (çok yüksekte, arkada dönen girdap)
+      // kara delik (yüksekte)
       const bhVis = U.clamp(U.map(floor, 55, 75, 0, 1), 0, 1);
-      if (bhVis > 0) {
-        ctx.save();
-        ctx.globalAlpha = bhVis;
-        const cx = W * 0.5, cy = H * 0.26;
-        for (let i = 6; i >= 0; i--) {
-          const rr = 30 + i * 16;
-          ctx.strokeStyle = U.rgba(i % 2 ? PAL.blue : PAL.red, 0.18);
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(cx, cy, rr, this.blackholePhase + i * 0.5, this.blackholePhase + i * 0.5 + Math.PI * 1.4);
-          ctx.stroke();
-        }
-        const bg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34);
-        bg.addColorStop(0, '#000000');
-        bg.addColorStop(0.8, '#000000');
-        bg.addColorStop(1, U.rgba(PAL.purple, 0));
-        ctx.fillStyle = bg;
-        ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
+      if (bhVis > 0) this._blackhole(ctx, W, H, bhVis);
 
-      // çöl yüzeyi silueti (düşük katlarda alt kısımda)
-      const groundVis = U.clamp(U.map(floor, 6, 16, 1, 0), 0, 1);
-      if (groundVis > 0) {
-        ctx.save();
-        ctx.globalAlpha = groundVis;
-        ctx.fillStyle = U.mix('#c26a3a', '#3a1d2a', 0.4);
-        const baseY = H * 0.82 + camScroll * 0.2;
-        ctx.beginPath();
-        ctx.moveTo(0, H);
-        ctx.lineTo(0, baseY);
-        for (let x = 0; x <= W; x += 40) {
-          ctx.lineTo(x, baseY - 18 * Math.sin(x * 0.02) - 10 * Math.sin(x * 0.061));
-        }
-        ctx.lineTo(W, H);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
+      // yüzey kumulları + dok platformları (düşük katlar, ön plan çerçeve)
+      const groundVis = U.clamp(U.map(floor, 8, 20, 1, 0), 0, 1);
+      if (groundVis > 0) this._surface(ctx, W, H, camScroll, groundVis);
+    }
+
+    _planet(ctx, W, H, camScroll) {
+      const p = this.planet;
+      const cx = p.x * W, cy = p.y * H - camScroll * 0.00006 * H;
+      ctx.save();
+      // halka (arka)
+      ctx.save();
+      ctx.translate(cx, cy); ctx.rotate(-0.35); ctx.scale(1, 0.3);
+      ctx.strokeStyle = U.rgba('#e8d0a0', 0.55); ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.arc(0, 0, p.r * 1.75, Math.PI, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      // gövde
+      const pg = ctx.createLinearGradient(cx, cy - p.r, cx, cy + p.r);
+      pg.addColorStop(0, '#e6c184'); pg.addColorStop(0.5, '#c79a5e'); pg.addColorStop(1, '#9c6f3e');
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(cx, cy, p.r, 0, Math.PI * 2); ctx.fill();
+      // bantlar
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, p.r, 0, Math.PI * 2); ctx.clip();
+      ctx.strokeStyle = 'rgba(120,80,40,0.35)'; ctx.lineWidth = 5;
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath(); ctx.ellipse(cx, cy + i * 14, p.r, 6, 0, 0, Math.PI * 2); ctx.stroke();
       }
+      // gölge terminatörü
+      const sh = ctx.createLinearGradient(cx - p.r, 0, cx + p.r, 0);
+      sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(10,6,20,0.45)');
+      ctx.fillStyle = sh; ctx.fillRect(cx - p.r, cy - p.r, p.r * 2, p.r * 2);
+      ctx.restore();
+      // halka (ön)
+      ctx.save();
+      ctx.translate(cx, cy); ctx.rotate(-0.35); ctx.scale(1, 0.3);
+      ctx.strokeStyle = U.rgba('#f0dcb0', 0.75); ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.arc(0, 0, p.r * 1.75, 0, Math.PI); ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    _station(ctx, cx, cy, s, kind) {
+      ctx.save();
+      ctx.translate(cx, cy); ctx.scale(s, s);
+      const body = '#3f4e68', edge = '#5a6b86', win = MAT.cyan;
+      ctx.lineJoin = 'round';
+      if (kind === 'saucer') {
+        // kule + saucer
+        ctx.fillStyle = body;
+        U.roundRect(ctx, -8, -10, 16, 90, 4); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, -14, 48, 16, 0, 0, Math.PI * 2); ctx.fillStyle = body; ctx.fill();
+        ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, -20, 26, 9, 0, 0, Math.PI * 2); ctx.fillStyle = edge; ctx.fill();
+        // pencereler
+        ctx.fillStyle = win;
+        for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(i * 16, -14, 2, 0, Math.PI * 2); ctx.fill(); }
+        // anten
+        ctx.strokeStyle = edge; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, -46); ctx.stroke();
+        ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(0, -47, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (kind === 'tower') {
+        ctx.fillStyle = body; U.roundRect(ctx, -10, -30, 20, 110, 5); ctx.fill();
+        ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = win;
+        for (let i = 0; i < 5; i++) { U.roundRect(ctx, -5, -22 + i * 18, 10, 6, 1.5); ctx.fill(); }
+        ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, -50); ctx.strokeStyle = edge; ctx.stroke();
+      } else { // ship
+        ctx.fillStyle = body;
+        U.roundRect(ctx, -46, -12, 92, 24, 12); ctx.fill();
+        ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = win;
+        for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.arc(i * 12, 0, 2, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = MAT.magenta; U.roundRect(ctx, 30, -3, 14, 6, 3); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _surface(ctx, W, H, camScroll, vis) {
+      ctx.save();
+      ctx.globalAlpha = vis;
+      const baseY = H * 0.86 + camScroll * 0.28;
+      // uzak kumul
+      ctx.fillStyle = U.mix('#4a3f5e', '#2a2440', 0.3);
+      ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, baseY);
+      for (let x = 0; x <= W; x += 40) ctx.lineTo(x, baseY - 22 * Math.sin(x * 0.016) - 12 * Math.sin(x * 0.05));
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+      // yakın zemin
+      ctx.fillStyle = U.mix('#3a3350', '#1e1a30', 0.4);
+      const b2 = baseY + 26;
+      ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, b2);
+      for (let x = 0; x <= W; x += 30) ctx.lineTo(x, b2 - 10 * Math.sin(x * 0.03 + 2));
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
+      // yan dok platformları (ön plan çerçeve)
+      this._dock(ctx, 0, baseY - 4, 1, vis);
+      this._dock(ctx, W, baseY - 30, -1, vis);
+      ctx.restore();
+    }
+
+    _dock(ctx, edgeX, topY, dir, vis) {
+      ctx.save();
+      ctx.translate(edgeX, topY);
+      ctx.scale(dir, 1);
+      const c = '#2e3348', e = '#454f66', win = MAT.cyan;
+      ctx.fillStyle = c; ctx.strokeStyle = '#1a1622'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+      U.roundRect(ctx, -2, 0, 78, 240, 6); ctx.fill(); ctx.stroke();
+      // pencere/panel ışıkları
+      ctx.fillStyle = win;
+      for (let i = 0; i < 6; i++) { U.roundRect(ctx, 10, 16 + i * 34, 20, 5, 2); ctx.fill(); }
+      ctx.fillStyle = MAT.magenta;
+      for (let i = 0; i < 6; i++) { U.roundRect(ctx, 40, 16 + i * 34, 12, 5, 2); ctx.fill(); }
+      // yeşil kargo ikonu paneli (referanstaki gibi)
+      ctx.fillStyle = e; U.roundRect(ctx, 8, 6, 26, 20, 4); ctx.fill();
+      ctx.fillStyle = PAL.green; ctx.beginPath();
+      U.roundRect(ctx, 15, 10, 12, 12, 2); ctx.fill();
+      ctx.restore();
+    }
+
+    _blackhole(ctx, W, H, vis) {
+      ctx.save();
+      ctx.globalAlpha = vis;
+      const cx = W * 0.5, cy = H * 0.22;
+      for (let i = 6; i >= 0; i--) {
+        const rr = 28 + i * 16;
+        ctx.strokeStyle = U.rgba(i % 2 ? PAL.blue : MAT.magenta, 0.16);
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cx, cy, rr, this.bhPhase + i * 0.5, this.bhPhase + i * 0.5 + Math.PI * 1.4); ctx.stroke();
+      }
+      const bg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 32);
+      bg.addColorStop(0, '#000'); bg.addColorStop(0.82, '#000'); bg.addColorStop(1, 'rgba(18,9,43,0)');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
   }
 
