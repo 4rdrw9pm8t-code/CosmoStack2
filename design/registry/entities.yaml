@@ -22,7 +22,13 @@ constants:
     value: 5
     unit: px
     source: stack-and-cut
-    referenced_by: [combo-shield, cargo-types]
+    referenced_by: [combo-shield, cargo-types, crane-swing]
+  - name: MAX_CENTER_SPEED
+    value: 560
+    unit: px/s
+    source: crane-swing
+    referenced_by: []
+    note: "Perfect adalet koruması: amp*angularSpeed bununla sınırlanır → kare-adımı <10px band, yüksek katta perfect yakalanabilir kalır"
   - name: REGEN_AT_COMBO
     value: 3
     unit: combo

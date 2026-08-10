@@ -82,6 +82,15 @@ builds tension, the juice pays it out.
 10. **Claw coupling.** Claw, cable, and tractor-beam track the module's x exactly
     (`cx = a.x + shakeX + swayX`) so the swing reads as a physical pendulum; grip opens
     (`1 → 0.4`) on release.
+11. **Perfect-window fairness safeguard (P1-critical).** Difficulty must scale with skill,
+    never collapse into a coin-flip. The horizontal speed as the module crosses center is
+    `amp · angularSpeed`; per frame at 60 fps it moves `amp·angularSpeed/60` px. If that step
+    exceeds the perfect band width (`2·PERFECT_EPS = 10 px`), the module *skips over* the
+    perfect zone between frames and a perfect becomes physically impossible (reads as RNG →
+    P1 failure). To prevent this, the effective angular speed is capped so the center speed
+    never exceeds `MAX_CENTER_SPEED (560 px/s)` → per-frame step ≤ 9.3 px < 10 px band. The
+    cap engages only at extreme height (~floor 37+); floors 0–37 are unaffected. Difficulty
+    keeps rising through **amplitude** (travel distance / cycle time), which stays readable.
 
 ### States and Transitions
 
@@ -164,6 +173,19 @@ builds tension, the juice pays it out.
 **Output Range:** underdamped decay to 0 (`ω≈7.75 rad/s`, `ζ≈0.39`); peak ≈ 5–6 px, settles ~1 s.
 **Example:** left-launched meteor sets `joltV=40`; jolt springs to ~+5 px (~0.2 s), overshoots ~−2 px, rings out — nudges the swing off-center predictably rather than teleporting (P2).
 
+### 5. Perfect window & center-speed cap (P1 fairness)
+`center_step_per_frame = amp · effSpeed / 60` ; `effSpeed = min(swingSpeed, MAX_CENTER_SPEED / amp)` ; `perfect_window_ms = 2·PERFECT_EPS / (amp · effSpeed) · 1000`
+
+| Variable | Symbol | Type | Range | Description |
+|---|---|---|---|---|
+| amp | `amp` | float | 20 … ~211 px | Effective (edge-clamped) amplitude |
+| effSpeed | `effSpeed` | float | ≤ swingSpeed | Angular speed after the fairness cap |
+| MAX_CENTER_SPEED | `560` | const | px/s | Cap on center-crossing horizontal speed |
+| PERFECT_EPS | `5` | const | px | Half-width of the perfect band (locked) |
+
+**Output Range:** with the cap, `center_step ≤ 560/60 ≈ 9.3 px` (< 10 px band) and `perfect_window ≥ ~18 ms` at all floors.
+**Worked curve (narrow module):** floor 0 → step 1.7 px / window 99 ms · floor 20 → 5.0 px / 33 ms · floor 37 → 9.2 px / 18 ms (cap not yet engaged) · floor 45 → **uncapped** would be 11.6 px (skips the band!) → **capped** speed 3.3→2.67 rad/s, step 9.3 px / window 18 ms · floor 60 → capped 3.6→2.67, step 9.3 px. *Verified in browser 2026-08-10.*
+
 ## Edge Cases
 
 - **If a tap arrives during DROPPING**: ignored (`onTap` returns at `state !== AIMING`). No re-drop, re-aim, or double-commit.
@@ -197,6 +219,7 @@ builds tension, the juice pays it out.
 | Drop gravity | 46 | 38–55 | Too fast to read landing | Floaty; dead time after tap |
 | Jolt impulse / k / c | 40 / 60 / 6 | 25–55 / 45–80 / 4–9 | Meteor yanks swing → unfair chaos (P2 fail) | Meteors imperceptible |
 | Perfect guide threshold | `PERFECT_EPS` 5px | 4–7 | Perfects trivial; gold always on | Perfects near-impossible (P1) |
+| Center-speed cap (`MAX_CENTER_SPEED`) | 560 px/s | 480–620 | Cap rarely bites; high-floor perfects skip the band (P1 fail) | Cap bites early; high floors feel sluggish, low skill ceiling |
 
 > `PERFECT_EPS`, `BLOCK_H`, `BASE_W` are **LOCKED cross-system constants** (registry). Retune via
 > `design/registry/entities.yaml`, never locally.

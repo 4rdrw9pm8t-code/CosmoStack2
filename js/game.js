@@ -16,6 +16,10 @@
   const BASE_W = 132;
   const MIN_W = 10;             // bu genişliğin altına düşülemez
   const PERFECT_EPS = 5;        // mükemmel hizalama toleransı (px)
+  // Perfect adalet koruması: merkezden geçerken yatay hız (px/s) bununla sınırlanır.
+  // Kare-başı adım ≈ MAX_CENTER_SPEED/60 ≈ 9.3px < perfect bandı (2·EPS=10px) → yüksek
+  // katta bile perfect fiziksel olarak yakalanabilir kalır (P1). Yalnız ~kat 37+ etkilenir.
+  const MAX_CENTER_SPEED = 560;
   const RAIL_Y = 62;
   const HANG_TOP_Y = 168;       // salınan kutunun üst kenarı
   const DESIRED_TOP_Y = 430;    // kule tepesinin hedef ekran Y'si
@@ -212,17 +216,24 @@
 
     _updateAiming(dt) {
       const a = this.active;
-      a.phase += this._swingSpeed(a.type) * dt;
-      // jolt yayı (meteor darbesi geri yaylanır)
-      const k = 60, c = 6;
-      const acc = -k * this.jolt - c * this.joltV;
-      this.joltV += acc * dt; this.jolt += this.joltV * dt;
 
       // Efektif amplitüdü, modül grafiği ekran kenarını taşmayacak şekilde sınırla.
       // Bütçe: yarı-genişlik + tür sway'i (~14) + jolt payı (~8) + kenar boşluğu.
       // (crane-swing Open Q #4) — kesim mantığı hâlâ merkez a.x kullanır, oynanış değişmez.
       const maxAmp = W / 2 - a.w / 2 - 24;
       const amp = Math.min(this._amplitude(), Math.max(20, maxAmp));
+
+      // Perfect adalet koruması: merkez-hızını (amp·açısal_hız) sınırla → yüksek katta
+      // kutu perfect bandını tek karede atlamaz, perfect yakalanabilir kalır (P1).
+      const rawSpeed = this._swingSpeed(a.type);
+      const speed = Math.min(rawSpeed, MAX_CENTER_SPEED / amp);
+      a.phase += speed * dt;
+
+      // jolt yayı (meteor darbesi geri yaylanır)
+      const k = 60, c = 6;
+      const acc = -k * this.jolt - c * this.joltV;
+      this.joltV += acc * dt; this.jolt += this.joltV * dt;
+
       const swing = amp * Math.sin(a.phase);
       const typeSway = a.type.swayFn ? a.type.swayFn(a.phase) : 0;
       a.x = W / 2 + swing + typeSway + this.jolt;
