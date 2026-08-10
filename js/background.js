@@ -26,7 +26,15 @@
       for (let i = 0; i < 150; i++) {
         this.stars.push({ x: rng(), y: rng(), z: 0.2 + rng() * 1.3, r: 0.4 + rng() * 1.7, tw: rng() * Math.PI * 2 });
       }
-      // orta plan uzay istasyonları (siluet)
+      // nebula clouds (deep-space richness)
+      this.nebula = [
+        { x: 0.28, y: 0.35, r: 150, hue: '#3a2a6a' },
+        { x: 0.7, y: 0.6, r: 190, hue: '#2a4a6a' },
+        { x: 0.5, y: 0.15, r: 120, hue: '#5a2a5a' },
+      ];
+      // shooting star
+      this.shoot = null; this.shootTimer = 2 + rng() * 4;
+      // mid-ground space stations (silhouettes)
       this.stations = [
         { x: 0.14, y: 0.52, s: 1.0, kind: 'saucer' },
         { x: 0.86, y: 0.44, s: 0.8, kind: 'tower' },
@@ -42,13 +50,58 @@
     }
 
     zoneName(floor) {
-      if (floor < 15) return 'Koloni Yüzeyi';
-      if (floor < 40) return 'Yörünge';
-      if (floor < 70) return 'Derin Uzay';
-      return 'Olay Ufku';
+      if (floor < 15) return 'Colony Surface';
+      if (floor < 40) return 'Orbit';
+      if (floor < 70) return 'Deep Space';
+      return 'Event Horizon';
     }
 
-    update(dt) { this.t += dt; this.bhPhase += dt * 0.3; }
+    update(dt) {
+      this.t += dt; this.bhPhase += dt * 0.3;
+      // shooting star lifecycle
+      if (this.shoot) {
+        this.shoot.x += this.shoot.vx * dt; this.shoot.y += this.shoot.vy * dt; this.shoot.life -= dt;
+        if (this.shoot.life <= 0) this.shoot = null;
+      } else {
+        this.shootTimer -= dt;
+        if (this.shootTimer <= 0) {
+          this.shootTimer = 3 + this.rng() * 6;
+          const fromLeft = this.rng() > 0.5;
+          this.shoot = {
+            x: fromLeft ? -0.1 : 1.1, y: 0.05 + this.rng() * 0.4,
+            vx: (fromLeft ? 1 : -1) * (0.5 + this.rng() * 0.4), vy: 0.25 + this.rng() * 0.2,
+            life: 0.8, maxLife: 0.8,
+          };
+        }
+      }
+    }
+
+    _drawNebula(ctx, W, H, camScroll, vis) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const n of this.nebula) {
+        const cy = ((n.y + camScroll * 0.00007) % 1.3) * H;
+        const g = ctx.createRadialGradient(n.x * W, cy, 4, n.x * W, cy, n.r);
+        g.addColorStop(0, U.rgba(n.hue, 0.28 * vis));
+        g.addColorStop(1, U.rgba(n.hue, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(n.x * W, cy, n.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawShoot(ctx, W, H) {
+      if (!this.shoot) return;
+      const s = this.shoot, a = U.clamp(s.life / s.maxLife, 0, 1);
+      const x = s.x * W, y = s.y * H, tx = x - s.vx * W * 0.08, ty = y - s.vy * H * 0.08;
+      ctx.save();
+      const g = ctx.createLinearGradient(x, y, tx, ty);
+      g.addColorStop(0, U.rgba('#eaf6f2', a)); g.addColorStop(1, U.rgba('#eaf6f2', 0));
+      ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.shadowColor = '#eaf6f2'; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.restore();
+    }
 
     draw(ctx, W, H, floor, camScroll) {
       const z = this._zone(floor);
@@ -60,7 +113,11 @@
       g.addColorStop(1, U.mix(A[3], B[3], z.t));
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
-      // yıldızlar
+      // nebula clouds (grow in with altitude)
+      const nebVis = U.clamp(U.map(floor, 25, 55, 0, 1), 0, 1);
+      if (nebVis > 0) this._drawNebula(ctx, W, H, camScroll, nebVis);
+
+      // stars
       const starVis = U.clamp(U.map(floor, 2, 16, 0.35, 1), 0.35, 1);
       ctx.save();
       for (const s of this.stars) {
@@ -71,6 +128,7 @@
         ctx.beginPath(); ctx.arc(s.x * W, py * H, s.r, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
+      this._drawShoot(ctx, W, H);
 
       // halkalı gezegen (paralaks, yavaş yükselir)
       this._planet(ctx, W, H, camScroll);

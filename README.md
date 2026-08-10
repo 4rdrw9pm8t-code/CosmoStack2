@@ -1,72 +1,83 @@
 # 🚀 Galactic Stack: Chaos Cargo
 
-**Aetheris Games** · Karakterli uzay-kargo istifleme oyunu · Hyper-casual / Arcade
+**Aetheris Games** · Neon space-cargo stacking game · Hyper-casual / Arcade
 
-Robotik bir pençeden tractor-beam ile sarkan oda modülünü tam zamanında bırak,
-jilet gibi istifle ve **bir bina inşa et** — cozy ev katlarından başla, apartmanlara,
-oradan uzay habitat pod'larına ve kara deliğe tırman. Her yerleşen kat, sıcak ışıklı
-pencerelerinde ve balkonlarında uzaylı/robot/astronot yaşayan canlı bir eve dönüşür;
-kule sallandıkça sakinler panikler. Elle-çizilmiş chunky çizgi-roman tarzı, Apple Arcade
-temizliğinde. Bağımlılık yok, harici asset yok — saf HTML5 Canvas + JavaScript, tüm
-görsel/ses prosedürel.
+Drop the room module hanging from the tractor-beam claw at the perfect moment,
+slice it, and **build a tower** — start on cozy house floors, climb through
+apartment blocks, then space habitat pods, all the way to a black hole. Every
+placed floor becomes a living home with warm windows and aliens/robots/astronauts
+on the balconies who panic when the tower sways. Hand-drawn chunky comic style,
+Apple-Arcade clean. Zero dependencies, no external assets — pure HTML5 Canvas +
+JavaScript, all visuals and audio procedural.
 
-![Galactic Stack: Chaos Cargo oynanış](assets/preview.png)
+![Galactic Stack: Chaos Cargo gameplay](assets/preview.png)
 
-## ▶️ Oynamak için
+## ▶️ Play
 
-Herhangi bir modern tarayıcıda `index.html` dosyasını aç. Yerel sunucu gerekmez:
+Open `index.html` in any modern browser — no server needed:
 
 ```bash
-# seçenek 1: doğrudan aç
 open index.html            # macOS
 xdg-open index.html        # Linux
-
-# seçenek 2: basit yerel sunucu (mobil test için)
+# or serve for mobile testing:
 python3 -m http.server 8000
-# → telefonundan http://<bilgisayar-ip>:8000
 ```
 
-**Kontroller:** dokun/tıkla = kargoyu bırak · `Space`/`↓`/`Enter` = bırak · `M` = ses.
+A single-file build is generated at `dist/play.html` (run `node build_artifact.mjs`
+to regenerate) — this is what gets published as the playable web link.
 
-## 🎮 Öne çıkan mekanikler
+**Controls:** tap/click = drop · `Space`/`↓`/`Enter` = drop · `P`/`Esc` = pause · `M` = mute.
+Add `?seed=<number>` to the URL for a fixed, repeatable run.
 
-- **Salınım + jilet kesim:** Sinüs fiziğiyle sallanan kargo, tam oturmazsa kırmızı plazma jiletiyle kesilir.
-- **Perfect combo:** Ardışık mükemmel atışlar yükselen synth notaları çalar; 3×'te kalkan + kule genişlemesi.
-- **5 kaotik kargo türü:** standart, canlı (yalpalar), sıvı azot (hafif), anti-graviti (dondurur), patlayıcı (mükemmel ol!).
-- **Ev katları (evden uzaya):** mimari yükseldikçe değişir — cozy ev katları → apartman blokları → uzay habitat pod'ları.
-- **Yaşayan kule:** her katın penceresinde silüet, balkonunda uzaylı/robot/astronot; sallantıda panikler, sakinken el sallar.
-- **Robotik pençe + tractor beam:** vinçten "teslim edilen oda" yerleşince o zonun mimarisinde canlı bir kata dönüşür.
-- **Çevre:** uzay rüzgarı düşüşü saptırır, meteorlar salınıma çarpar.
-- **4 atmosfer:** koloni yüzeyi (dok platformları, istasyonlar, halkalı gezegen) → yörünge → derin uzay → kara delik.
-- **Kredi ekonomisi:** kat + perfect başına kredi (🪐), kalıcı birikim — skin/yükseltme meta'sının temeli.
-- **Juice:** ekran sarsıntısı, renk flaşı, parçacıklar, prosedürel WebAudio synth, haptik titreşim.
+## 🎮 Features
 
-## 📁 Proje yapısı
+**Core**
+- Swing + tap + plasma slice; miss the overlap and the overhang is cut off.
+- Perfect combo with rising synth notes; 3× perfect → shield + width regen.
+- 5 chaotic cargo types: standard, live (wobbles), liquid N₂ (light), anti-gravity (freezes), explosive (be perfect!).
+- Wind drift + meteors that jolt the swing.
+- Living tower: warm-lit windows with silhouettes, balcony residents that panic/wave.
+- Architecture progression: **house floors → apartments → space pods** (home to the stars).
+- 4 atmospheres: Colony Surface → Orbit → Deep Space → Event Horizon (black hole), with ringed planet, stations, dock platforms, nebulae, shooting stars.
+
+**Retention / meta (v0.2)**
+- **Daily Challenge** — one fixed seeded tower per day.
+- **Continue / revive** — one free continue per run at the height you fell.
+- **Milestone & zone banners** — every 10 floors + zone-entry bonuses.
+- **Best-height ghost line** you race, height in meters, zone-progress bar.
+- **Clutch** near-miss reward that widens the next module.
+- **Credits** currency (per floor + perfect combos), persistent best.
+
+**Juice**
+- Screen shake, color flash, hit-stop on landing, squash & stretch, rising `+credit` floaters, particles, procedural WebAudio synth, tiered haptics.
+
+## 📁 Structure
 
 ```
-index.html          — giriş noktası, HUD & menü DOM
-css/style.css       — neon tema
+index.html          — entry point, HUD & overlays
+css/style.css       — neon theme
 js/
-  utils.js          — matematik, easing, deterministik RNG, renk
-  audio.js          — WebAudio prosedürel synth motoru
-  particles.js      — parçacık sistemi
-  cargo.js          — kargo türleri + prosedürel çizim
-  background.js     — yükseklik-tabanlı paralaks atmosfer
-  game.js           — durum makinesi, fizik, kesim, combo, çevre
-  main.js           — responsive canvas, girdi, döngü, UI
-docs/
-  GDD.md            — oyun tasarım dökümanı
-  ROADMAP.md        — üretim yol haritası
+  utils.js          — math, easing, seeded RNG, color
+  audio.js          — procedural WebAudio synth
+  particles.js      — particle system
+  cargo.js          — house-floor / module rendering + characters
+  background.js      — altitude-based parallax atmosphere
+  game.js           — state machine, physics, cut, combo, features
+  main.js           — responsive canvas, input, loop, UI
+dist/play.html      — single-file build (published artifact)
+build_artifact.mjs  — inlines everything into dist/play.html
+design/             — studio GDD scaffolding (concept, pillars, systems, registry)
+docs/               — GDD overview & production roadmap
 ```
 
-## 🛠️ Teknik
+## 🛠️ Technical
 
-- Saf JS + Canvas 2D, sıfır bağımlılık, sıfır harici görsel/ses (hepsi prosedürel).
-- 480×800 mantıksal çözünürlük, DPR-farkında letterbox → tüm mobil ekranlar.
-- Seed'li RNG (mulberry32) → adil/tekrarlanabilir zorluk, "günün seed'i" moduna hazır.
+- Vanilla JS + Canvas 2D, zero deps, zero external art/audio (all procedural).
+- 480×800 logical resolution, DPR-aware letterbox → fits any mobile screen.
+- Seeded RNG (mulberry32) with a separate FX channel → fair, reproducible runs; daily-seed / replay ready.
 
-Dengeleme parametreleri `js/game.js` üstünde tek blokta toplanmıştır. Ayrıntı için
-[`docs/GDD.md`](docs/GDD.md) ve [`docs/ROADMAP.md`](docs/ROADMAP.md).
+See [`design/gdd/`](design/gdd) for the per-system GDDs and
+[`docs/ROADMAP.md`](docs/ROADMAP.md) for the production plan.
 
 ---
-*Prototip v0.1 — üretim hedefi Unity/C# (bkz. yol haritası Faz 2).*
+*Prototype v0.2 — production target Unity/C# (see roadmap Phase 2).*

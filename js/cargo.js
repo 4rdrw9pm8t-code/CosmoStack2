@@ -130,7 +130,14 @@
       if (face) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = face.col; ctx.beginPath(); ctx.arc(cx, cy + r * 0.4, r * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(cx - r * 0.25, cy + r * 0.25, 1, 0, Math.PI * 2); ctx.arc(cx + r * 0.25, cy + r * 0.25, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
       ctx.restore(); return;
     }
-    // kare pencere (ev/apartman) — sıcak ışık
+    // square window (home/apartment) — warm light with a soft bloom
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bloom = ctx.createRadialGradient(x + w / 2, y + h / 2, 1, x + w / 2, y + h / 2, w * 0.95);
+    bloom.addColorStop(0, U.rgba(warmCol, 0.35)); bloom.addColorStop(1, U.rgba(warmCol, 0));
+    ctx.fillStyle = bloom;
+    ctx.fillRect(x - w * 0.5, y - h * 0.5, w * 2, h * 2);
+    ctx.restore();
     const g = ctx.createLinearGradient(x, y, x, y + h);
     g.addColorStop(0, U.mix(warmCol, '#ffffff', 0.25)); g.addColorStop(1, U.mix(warmCol, '#c8791f', 0.35));
     ctx.fillStyle = g; U.roundRect(ctx, x, y, w, h, 2.5); ctx.fill();

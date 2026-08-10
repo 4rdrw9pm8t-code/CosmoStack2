@@ -34,7 +34,7 @@
       this.particles = particles;
       this.W = W; this.H = H;
       this.best = parseInt(localStorage.getItem('gs_best') || '0', 10) || 0;
-      this.onScore = null; this.onOver = null; this.onState = null;
+      this.onScore = null; this.onOver = null; this.onState = null; this.onBanner = null;
       this.reset(true);
     }
 
@@ -52,15 +52,15 @@
     }
 
     reset(toMenu) {
-      // Enjekte edilebilir seed: (1) this.fixedSeed, (2) URL ?seed=, (3) saat.
-      // Seed sabitlenirse tüm oyun (kargo türü, salınım, rüzgar, meteor) birebir tekrarlanır
-      // → "günün seed'i" / replay / leaderboard doğrulaması. (crane-swing Open Q #1)
+      // Injectable seed: (1) this.fixedSeed, (2) URL ?seed=, (3) wall clock.
+      // A fixed seed makes the whole run (cargo type, swing, wind, meteors) reproducible
+      // → daily seed / replay / leaderboard verification. (crane-swing Open Q #1)
       const seed = this._resolveSeed();
       this.seed = seed;
-      // GAMEPLAY rng: sadece oyun-belirleyici çekilişler (tür, faz, rüzgar, meteor, kozmetik).
+      // GAMEPLAY rng: only game-deterministic draws (type, phase, wind, meteor, cosmetics).
       this.rng = U.makeRng(seed);
-      // FX rng: yalnızca kozmetik/juice (ekran sarsıntısı, debris) — her KARE çekiliş buradan
-      // gelir, böylece gameplay rng akışı kare sayısına/FPS'e bağlanmaz. (crane-swing Open Q #2)
+      // FX rng: cosmetics/juice only (screen shake, debris) — every PER-FRAME draw comes from
+      // here so the gameplay rng stream is not coupled to frame count / FPS. (crane-swing Open Q #2)
       this.fxRng = U.makeRng((seed ^ 0x1b56c4e9) >>> 0);
       this.bg = new global.GS.Background(U.makeRng(seed ^ 0x9e3779b1));
       this.particles.clear();
@@ -77,9 +77,16 @@
       this.shield = false;
       this.camIndex = 0;
 
+      // features
+      this.continues = 1;                 // one free continue per run (revive)
+      this._lastZone = this.bg.zoneName(0);
+      this.nextWidthBonus = 0;            // clutch reward widens the next module
+      this.floaters = [];                 // rising "+N cr" / label popups
+
       // juice
       this.shake = 0; this.shakeX = 0; this.shakeY = 0;
       this.flash = 0; this.flashColor = '#ffffff';
+      this.hitStop = 0;                   // brief freeze on impact for weight
       this.t = 0;
 
       // sway / stabilize
@@ -101,8 +108,33 @@
     }
 
     start() {
-      if (this.state !== STATE.MENU && this.state !== STATE.OVER) return;
+      // normal (random-seed) run
+      this.dailyMode = false;
+      this.fixedSeed = null;
       this.reset(false);
+    }
+
+    startDaily() {
+      // Daily Challenge: one fixed tower per calendar day (uses the seeded RNG).
+      const d = new Date();
+      this.dailyMode = true;
+      this.fixedSeed = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+      this.reset(false);
+    }
+
+    // Revive at the exact height you fell (one free continue per run).
+    continueRun() {
+      if (this.state !== STATE.OVER || this.continues <= 0) return false;
+      this.continues--;
+      this.lives = Math.max(this.lives, 1);
+      this.shield = true;                 // safety shield on return
+      this.combo = 0;
+      this.stabilizeTower(1.6);           // brief grace: tower steadied
+      this.flash = 0.4; this.flashColor = PAL.blue;
+      this._spawnActive();
+      this._setState(STATE.AIMING);
+      if (this.onScore) this.onScore(this);
+      return true;
     }
 
     _setState(s) { this.state = s; if (this.onState) this.onState(s); }
@@ -144,8 +176,11 @@
     _spawnActive() {
       const top = this.blocks[this.blocks.length - 1];
       const type = Cargo.pickType(this.rng, this.floor + 1);
+      // clutch reward: the next module is slightly wider (forgiveness)
+      const w = Math.min(BASE_W, top.w + (this.nextWidthBonus || 0));
+      this.nextWidthBonus = 0;
       this.active = {
-        w: top.w,
+        w,
         type,
         phase: this.rng() * Math.PI * 2,
         x: W / 2,
@@ -169,17 +204,20 @@
     // --- kule stabilizasyonu (anti-graviti kargo) ------------------------
     stabilizeTower(sec) { this.stabilizeTimer = Math.max(this.stabilizeTimer, sec); }
 
-    // --- ana güncelleme --------------------------------------------------
+    // --- main update -----------------------------------------------------
     update(dt) {
-      dt = Math.min(dt, 1 / 30); // spiral of death koruması
+      dt = Math.min(dt, 1 / 30); // spiral-of-death guard
       this.t += dt;
+      this._updateFloaters(dt);
+      // hit-stop: brief freeze on impact for weight (background still drifts)
+      if (this.hitStop > 0) { this.hitStop -= dt; this.bg.update(dt); return; }
       this.bg.update(dt);
       this.particles.update(dt);
 
-      // kamera yumuşak takip
+      // smooth camera follow
       this.camIndex = U.approach(this.camIndex, this.blocks.length - 1, dt, 6);
 
-      // juice sönümleme
+      // juice damping
       this.shake = U.approach(this.shake, 0, dt, 6);
       const sm = this.shake;
       this.shakeX = (this.fxRng() * 2 - 1) * sm;
@@ -314,7 +352,7 @@
         this.shield = true;
         this.audio.shield();
         this.particles.perfect(cx, topY, PAL.blue);
-        this._popup('KALKAN + GENİŞLEME!', PAL.blue);
+        this._popup('SHIELD + EXPAND!', PAL.blue);
       }
       this._commit(cx, w, a.type, true);
     }
@@ -341,15 +379,22 @@
       this.flash = 0.25; this.flashColor = PAL.red;
       this.shake = Math.max(this.shake, 5);
 
+      // near-miss "clutch": razor-thin overlap → reward + widen next module
+      const clutch = overlap < 20;
       this._commit(cx, overlap, a.type, false);
 
-      if (overlap < 22) this._popup('KIL PAYI!', PAL.red);
+      if (clutch) {
+        this._popup('CLUTCH!', PAL.gold);
+        this.nextWidthBonus = 12;
+        this.audio.shield();
+        this.flash = Math.max(this.flash, 0.3); this.flashColor = PAL.gold;
+      }
     }
 
     _consumeShield(below) {
       this.shield = false;
       this.audio.shield();
-      this._popup('KALKAN KULLANILDI', PAL.blue);
+      this._popup('SHIELD USED', PAL.blue);
       const topY = this.screenYtop(this.blocks.length - 1) - BLOCK_H + BLOCK_H / 2;
       this.particles.perfect(below.x, topY, PAL.blue);
       this.flash = 0.3; this.flashColor = PAL.blue;
@@ -359,19 +404,32 @@
     _commit(cx, w, type, perfect) {
       w = Math.max(MIN_W, w);
       const cos = this.active ? this.active.cosmetic : this._makeCosmetic(type);
+      const topScreenY = this.screenYtop(this.blocks.length) - BLOCK_H + BLOCK_H / 2;
       this.blocks.push({ x: cx, w, type, cut: 0, born: this.t, panic: 0, cosmetic: cos });
       this.floor++;
       this.score = this.floor;
-      // kredi ekonomisi: kat +5, perfect +10 (combo çarpanıyla)
+      // credit economy: +5 per floor, +10×combo on perfect
       const earn = 5 + (perfect ? 10 * Math.max(1, this.combo) : 0);
       this.runCredits += earn;
       this.credits += earn;
       localStorage.setItem('gs_credits', String(this.credits));
+      this._floater('+' + earn, cx, topScreenY, perfect ? PAL.gold : PAL.cyan);
+      // hit-stop + landing haptic for weight
+      this.hitStop = 0.045;
       if (!perfect) { this.audio.place(); this._haptic(12); }
       if (type.onPlace) type.onPlace(this);
       if (this.floor > this.best) { this.best = this.floor; localStorage.setItem('gs_best', String(this.best)); }
+      // milestone + zone-entry banners
+      if (this.floor % 10 === 0 && this.onBanner) this.onBanner('FLOOR ' + this.floor, 'Keep climbing');
+      const zone = this.bg.zoneName(this.floor);
+      if (zone !== this._lastZone) {
+        this._lastZone = zone;
+        if (this.onBanner) this.onBanner('ENTERING', zone);
+        this.credits += 25; this.runCredits += 25;
+        this._floater('+25 zone', cx, topScreenY - 22, PAL.magenta);
+      }
       if (this.onScore) this.onScore(this);
-      // sıradaki kutu
+      // next module
       this._spawnActive();
       this._setState(STATE.AIMING);
     }
@@ -405,7 +463,7 @@
       this.flash = 0.7; this.flashColor = PAL.red;
       this.shake = Math.max(this.shake, 14);
       this.lives--;
-      this._popup('PATLAMA! -1 CAN', PAL.red);
+      this._popup('BOOM! -1 LIFE', PAL.red);
       if (this.lives <= 0) { this._gameOver(); return; }
       // canlıysa aynı katı yeni kutuyla tekrar dener
       this._spawnActive();
@@ -434,6 +492,18 @@
     }
 
     _popup(text, color) { this.popup = { text, color, life: 1.1, born: this.t }; }
+
+    _floater(text, x, y, color) {
+      this.floaters.push({ text, x, y, vy: -34, life: 1.0, color });
+      if (this.floaters.length > 24) this.floaters.shift();
+    }
+    _updateFloaters(dt) {
+      for (let i = this.floaters.length - 1; i >= 0; i--) {
+        const f = this.floaters[i];
+        f.y += f.vy * dt; f.vy *= Math.pow(0.9, dt * 60); f.life -= dt * 1.1;
+        if (f.life <= 0) this.floaters.splice(i, 1);
+      }
+    }
     _haptic(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
 
     // --- meteorlar -------------------------------------------------------
@@ -472,24 +542,25 @@
     }
 
     // =====================================================================
-    // ÇİZİM
+    // DRAWING
     // =====================================================================
     draw(ctx) {
       ctx.clearRect(0, 0, W, H);
       const camScrollPx = this.camIndex * BLOCK_H;
       this.bg.draw(ctx, W, H, this.floor, camScrollPx);
 
-      // kule + aktif kutu ortak sallanma/sarsıntı ötelemesi
+      // tower + active module share a sway/shake translation
       ctx.save();
       ctx.translate(this.shakeX + this.swayX, this.shakeY);
 
+      this._drawBestLine(ctx);
       this._drawTower(ctx);
       if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawActive(ctx);
       this.particles.draw(ctx);
 
       ctx.restore();
 
-      // çevre (öteleme dışında)
+      // environment (outside the translation)
       this._drawWind(ctx);
       this._drawMeteors(ctx);
 
@@ -499,11 +570,60 @@
         ctx.fillRect(0, 0, W, H);
       }
 
-      // vinç (sabit ekran üstü)
+      // crane (fixed at screen top)
       if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawCrane(ctx);
 
-      // combo popup
+      // zone progress bar + floaters + combo popup
+      if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawZoneBar(ctx);
+      this._drawFloaters(ctx);
       if (this.popup) this._drawPopup(ctx);
+    }
+
+    _drawBestLine(ctx) {
+      if (this.best <= this.floor || this.best <= 0) return;
+      const by = this.screenYtop(this.best);
+      if (by < 40 || by > H - 20) return;
+      ctx.save();
+      ctx.setLineDash([10, 8]);
+      ctx.strokeStyle = U.rgba(PAL.gold, 0.6 + 0.25 * Math.sin(this.t * 4));
+      ctx.lineWidth = 2; ctx.shadowColor = PAL.gold; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(W, by); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = PAL.gold; ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.fillText('BEST ' + this.best, W - 10, by - 3);
+      ctx.restore();
+    }
+
+    _drawZoneBar(ctx) {
+      // vertical progress toward the next architecture tier (home→apt→pod)
+      let start = 0, end = 15, next = 'Orbit';
+      if (this.floor >= 40) { return; } // top tier: no next
+      else if (this.floor >= 15) { start = 15; end = 40; next = 'Deep Space'; }
+      else { start = 0; end = 15; next = 'Orbit'; }
+      const p = U.clamp(U.inv(start, end, this.floor), 0, 1);
+      const x = W - 12, y0 = 180, y1 = H - 150, h = y1 - y0;
+      ctx.save();
+      ctx.fillStyle = U.rgba('#0a1220', 0.5);
+      U.roundRect(ctx, x - 3, y0, 6, h, 3); ctx.fill();
+      ctx.fillStyle = U.rgba(PAL.cyan, 0.85); ctx.shadowColor = PAL.cyan; ctx.shadowBlur = 8;
+      U.roundRect(ctx, x - 3, y1 - h * p, 6, h * p, 3); ctx.fill();
+      ctx.restore();
+    }
+
+    _drawFloaters(ctx) {
+      ctx.save();
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const f of this.floaters) {
+        ctx.globalAlpha = U.clamp(f.life * 1.4, 0, 1);
+        const y = f.y + this.shakeY;
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+        ctx.strokeText(f.text, f.x + this.shakeX + this.swayX, y);
+        ctx.fillStyle = f.color; ctx.shadowColor = f.color; ctx.shadowBlur = 10;
+        ctx.fillText(f.text, f.x + this.shakeX + this.swayX, y);
+      }
+      ctx.restore();
     }
 
     _drawTower(ctx) {
@@ -515,11 +635,26 @@
         if (yTop > H + 60) continue;
         if (yTop + BLOCK_H < -60) break;
         const isTop = i === n - 1;
-        // canlı kule paniği: sway büyükse balkondaki karakterler panikler
+        // living-tower panic: bigger sway → balcony residents panic
         const panic = U.clamp(Math.abs(this.swayX) / 6, 0, 1);
-        Cargo.drawCargo(ctx, b.x - b.w / 2, yTop, b.w, BLOCK_H, b.type, {
+        // squash & stretch on a freshly placed floor (~0.24s)
+        const age = this.t - (b.born || 0);
+        let sx = 1, sy = 1;
+        if (age < 0.24) {
+          const e = U.easeOutBack(U.clamp(age / 0.24, 0, 1));
+          sx = U.lerp(1.14, 1, e); sy = U.lerp(0.82, 1, e);
+        }
+        const drawBlock = () => Cargo.drawCargo(ctx, b.x - b.w / 2, yTop, b.w, BLOCK_H, b.type, {
           mode: 'habitat', zoneStyle: Cargo.styleForFloor(i), cosmetic: b.cosmetic, panic, t: this.t,
         });
+        if (sx !== 1 || sy !== 1) {
+          ctx.save();
+          ctx.translate(b.x, yTop + BLOCK_H);   // pivot at bottom center
+          ctx.scale(sx, sy);
+          ctx.translate(-b.x, -(yTop + BLOCK_H));
+          drawBlock();
+          ctx.restore();
+        } else drawBlock();
         // tepe bloğun kalkan aurası
         if (isTop && this.shield) {
           const cx = b.x, cy = yTop + BLOCK_H / 2;

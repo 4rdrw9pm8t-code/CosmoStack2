@@ -1,6 +1,6 @@
 /* =========================================================================
  * GALACTIC STACK: CHAOS CARGO
- * main.js — başlatma, responsive canvas, girdi, oyun döngüsü, UI köprüsü
+ * main.js — bootstrap, responsive canvas, input, game loop, UI bridge
  * ========================================================================= */
 (function (global) {
   'use strict';
@@ -14,19 +14,22 @@
   const audio = GS.Audio;
   const particles = new GS.Particles();
   const game = new Game(audio, particles);
-  GS.game = game; // hata ayıklama / otomasyon kancası
+  GS.game = game; // debug / automation hook
 
-  // --- DOM referansları ---
+  // --- DOM references ---
   const $ = (id) => document.getElementById(id);
   const elScore = $('score'), elBest = $('best'), elCombo = $('combo');
-  const elLives = $('lives'), elZone = $('zone'), elCredits = $('credits');
-  const menu = $('menu'), over = $('over');
+  const elLives = $('lives'), elZone = $('zone'), elCredits = $('credits'), elMeters = $('meters');
+  const menu = $('menu'), over = $('over'), pause = $('pause');
   const overScore = $('overScore'), overBest = $('overBest');
-  const overPerfect = $('overPerfect'), overCombo = $('overCombo');
-  const overMsg = $('overMsg');
-  const muteBtn = $('muteBtn');
+  const overPerfect = $('overPerfect'), overCombo = $('overCombo'), overMsg = $('overMsg');
+  const muteBtn = $('muteBtn'), pauseBtn = $('pauseBtn');
+  const banner = $('banner'), bMain = banner.querySelector('.b-main'), bSub = banner.querySelector('.b-sub');
+  const continueBtn = $('continueBtn'), continueCount = $('continueCount');
 
-  // --- responsive ölçekleme (letterbox, DPR) ---
+  let paused = false;
+
+  // --- responsive scaling (letterbox, DPR) ---
   let scale = 1, offX = 0, offY = 0, dpr = 1;
   function resize() {
     dpr = Math.min(global.devicePixelRatio || 1, 2.5);
@@ -45,27 +48,30 @@
   global.addEventListener('resize', resize);
   resize();
 
-  // --- girdi ---
+  // --- input ---
   function tap(e) {
     if (e && e.target && e.target.closest && e.target.closest('.btn, .iconbtn, a')) return;
+    if (paused) return;
     if (e) e.preventDefault();
     audio.init();
     game.onTap();
   }
   canvas.addEventListener('pointerdown', tap);
-  document.getElementById('overlayTap').addEventListener('pointerdown', tap);
+  $('overlayTap').addEventListener('pointerdown', tap);
   global.addEventListener('keydown', (e) => {
     if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'Enter') { e.preventDefault(); tap(); }
     if (e.code === 'KeyM') toggleMute();
+    if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   });
 
-  // --- UI güncelleme ---
+  // --- HUD sync ---
   function syncHud() {
     elScore.textContent = game.floor;
     elBest.textContent = game.best;
     elCredits.textContent = game.credits;
+    elMeters.textContent = game.floor * 3;
     elCombo.textContent = game.combo > 1 ? '×' + game.combo : '';
-    elZone.textContent = game.bg.zoneName(game.floor);
+    elZone.textContent = (game.dailyMode ? '🗓 ' : '') + game.bg.zoneName(game.floor);
     let hearts = '';
     for (let i = 0; i < 3; i++) hearts += i < game.lives ? '♥' : '♡';
     elLives.textContent = hearts;
@@ -76,6 +82,10 @@
     menu.classList.toggle('show', s === Game.STATE.MENU);
     over.classList.toggle('show', s === Game.STATE.OVER);
     document.body.classList.toggle('playing', s === Game.STATE.AIMING || s === Game.STATE.DROPPING);
+    if (s === Game.STATE.OVER) {
+      continueBtn.style.display = game.continues > 0 ? '' : 'none';
+      continueCount.textContent = game.continues;
+    }
     if (s !== Game.STATE.MENU && s !== Game.STATE.OVER) syncHud();
   };
   game.onOver = (g) => {
@@ -84,37 +94,66 @@
     overPerfect.textContent = g.perfects;
     overCombo.textContent = g.bestCombo;
     const msgs = [
-      'Kargo uzay boşluğuna savruldu!',
-      'Kule çöktü — mürettebat kurtuldu (sanırız).',
-      'Yerçekimi 1 - Sen 0.',
-      'Daha yükseğe... bir dahaki sefere.',
+      'Your cargo tumbled into the void!',
+      'The tower collapsed — the crew made it out (we think).',
+      'Gravity 1 — You 0.',
+      'So close to the stars... next time.',
     ];
     overMsg.textContent = msgs[(g.floor + g.perfects) % msgs.length];
-    if (g.floor >= g.best && g.floor > 0) overMsg.textContent = '🏆 YENİ REKOR! ' + overMsg.textContent;
+    if (g.floor >= g.best && g.floor > 0) overMsg.textContent = '🏆 NEW BEST! ' + overMsg.textContent;
   };
 
-  // --- ses aç/kapa ---
+  // --- banner (milestones / zones) ---
+  let bannerTimer = 0;
+  game.onBanner = (main, sub) => {
+    bMain.textContent = main; bSub.textContent = sub || '';
+    banner.classList.add('show');
+    bannerTimer = 1.7;
+  };
+  function tickBanner(dt) {
+    if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) banner.classList.remove('show'); }
+  }
+
+  // --- mute ---
   let muted = localStorage.getItem('gs_muted') === '1';
   function applyMute() {
     audio.setMuted(muted);
     muteBtn.textContent = muted ? '🔇' : '🔊';
-    muteBtn.setAttribute('aria-label', muted ? 'Sesi aç' : 'Sesi kapat');
+    muteBtn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
   }
   function toggleMute() { muted = !muted; localStorage.setItem('gs_muted', muted ? '1' : '0'); applyMute(); }
   muteBtn.addEventListener('click', (e) => { e.stopPropagation(); audio.init(); toggleMute(); });
   applyMute();
 
-  // menü/gameover butonları
+  // --- pause ---
+  function setPaused(p) {
+    paused = p;
+    pause.classList.toggle('show', p);
+    last = performance.now();
+  }
+  function togglePause() {
+    if (game.state !== Game.STATE.AIMING && game.state !== Game.STATE.DROPPING && !paused) return;
+    setPaused(!paused);
+  }
+  pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePause(); });
+  $('resumeBtn').addEventListener('click', (e) => { e.stopPropagation(); setPaused(false); });
+  $('restartBtn').addEventListener('click', (e) => { e.stopPropagation(); audio.ui(); setPaused(false); game.start(); syncHud(); });
+  $('homeBtn').addEventListener('click', (e) => { e.stopPropagation(); audio.ui(); setPaused(false); game.reset(true); });
+  $('overHome').addEventListener('click', (e) => { e.stopPropagation(); audio.ui(); game.reset(true); });
+
+  // --- start / daily / continue ---
   document.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation(); audio.init(); audio.ui(); game.start(); syncHud();
   }));
+  $('dailyBtn').addEventListener('click', (e) => { e.stopPropagation(); audio.init(); audio.ui(); game.startDaily(); syncHud(); });
+  continueBtn.addEventListener('click', (e) => { e.stopPropagation(); audio.init(); audio.ui(); game.continueRun(); syncHud(); });
 
-  // --- oyun döngüsü ---
+  // --- game loop ---
   let last = performance.now();
   function frame(now) {
     const dt = (now - last) / 1000;
     last = now;
-    game.update(dt || 0.016);
+    if (!paused) { game.update(dt || 0.016); tickBanner(dt || 0.016); }
 
     ctx.save();
     ctx.scale(scale * dpr, scale * dpr);
@@ -125,10 +164,10 @@
   }
   requestAnimationFrame(frame);
 
-  // başlangıç durumunu yayınla (callback'ler artık bağlı) ve HUD'u kur
+  // emit initial state (callbacks are now wired) and build the HUD
   game.onState(game.state);
   syncHud();
 
-  // görünürlük değişiminde last'ı sıfırla (sekme dönüşü sıçraması olmasın)
+  // reset the frame clock on tab return (avoid a dt jump)
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
 })(window);

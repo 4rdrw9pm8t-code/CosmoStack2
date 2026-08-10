@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -7,68 +7,85 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Galactic Stack: Chaos Cargo</title>
-  <meta name="description" content="Neon uzay kargosu istifleme oyunu — vinçten sarkan kutuyu tam zamanında bırak, kuleyi yükselt." />
+  <meta name="description" content="Neon space-cargo stacking game — drop the swinging module at the perfect moment and build a tower from home to the stars." />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <canvas id="game" width="480" height="800"></canvas>
 
-  <!-- Arka plan dokunuş katmanı (menü kapalıyken oyunu başlatır/bırakır) -->
+  <!-- Background tap layer (starts / drops when no overlay is open) -->
   <div id="overlayTap"></div>
+
+  <!-- Milestone / zone banner -->
+  <div id="banner"><span class="b-main"></span><span class="b-sub"></span></div>
 
   <!-- HUD -->
   <div id="hud">
     <div class="hud-top">
       <div class="hud-panel left">
-        <div class="plabel">KARGO</div>
+        <div class="plabel">FLOOR</div>
         <div class="pval" id="score">0</div>
-        <div class="psub">REKOR <b id="best">0</b></div>
+        <div class="psub">BEST <b id="best">0</b> · <span id="meters">0</span>m</div>
       </div>
       <div class="hud-mid">
-        <div id="zone">Koloni Yüzeyi</div>
+        <div id="zone">Colony Surface</div>
         <div id="combo"></div>
       </div>
       <div class="hud-panel right">
-        <div class="plabel">KREDİ</div>
+        <div class="plabel">CREDITS</div>
         <div class="pval"><span id="credits">0</span><span class="coin">🪐</span></div>
         <div class="psub"><span id="lives">♥♥♥</span></div>
       </div>
     </div>
-    <button class="iconbtn" id="muteBtn" aria-label="Sesi kapat">🔊</button>
+    <div class="hud-btns">
+      <button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸</button>
+      <button class="iconbtn" id="muteBtn" aria-label="Mute">🔊</button>
+    </div>
     <div class="hud-bottom">
-      <div id="hint">Bırakmak için dokun</div>
+      <div id="hint">Tap to drop</div>
     </div>
   </div>
 
-  <!-- Ana menü -->
+  <!-- Main menu -->
   <div class="overlay" id="menu">
     <h1 class="logo">GALACTIC STACK<span class="sub">CHAOS CARGO</span></h1>
-    <p class="tagline">Elektromanyetik vinçten sarkan kargoyu tam zamanında bırak. Jilet gibi istifle, uzayın derinliklerine tırman.</p>
-    <button class="btn" data-start>Başlat</button>
+    <p class="tagline">Drop the cargo from the tractor-beam claw at the perfect moment. Slice it, stack it, and build a tower from a cozy home all the way to a black hole.</p>
+    <button class="btn" data-start>Play</button>
+    <button class="btn ghost" id="dailyBtn">🗓 Daily Challenge</button>
     <div class="legend">
-      <span><b style="color:#3fe0d0;background:#3fe0d0"></b> Standart — güvenilir</span>
-      <span><b style="color:#4fe07a;background:#4fe07a"></b> Canlı — yalpalar</span>
-      <span><b style="color:#7fe9ff;background:#7fe9ff"></b> Sıvı azot — hafif</span>
-      <span><b style="color:#c08bff;background:#c08bff"></b> Anti-graviti — dondurur</span>
-      <span><b style="color:#ff5d3d;background:#ff5d3d"></b> Patlayıcı — mükemmel ol!</span>
-      <span><b style="color:#ffcf4d;background:#ffcf4d"></b> 3× Perfect — kalkan</span>
+      <span><b style="color:#3fe0d0;background:#3fe0d0"></b> Standard — reliable</span>
+      <span><b style="color:#4fe07a;background:#4fe07a"></b> Live cargo — wobbles</span>
+      <span><b style="color:#7fe9ff;background:#7fe9ff"></b> Liquid N₂ — light</span>
+      <span><b style="color:#c08bff;background:#c08bff"></b> Anti-gravity — freezes</span>
+      <span><b style="color:#ff5d3d;background:#ff5d3d"></b> Explosive — be perfect!</span>
+      <span><b style="color:#ffcf4d;background:#ffcf4d"></b> 3× Perfect — shield</span>
     </div>
   </div>
 
-  <!-- Oyun sonu -->
+  <!-- Pause -->
+  <div class="overlay" id="pause">
+    <h2 class="over-title" style="color:var(--cyan)">PAUSED</h2>
+    <button class="btn" id="resumeBtn">Resume</button>
+    <button class="btn ghost" id="restartBtn">Restart</button>
+    <button class="btn ghost" id="homeBtn">Home</button>
+  </div>
+
+  <!-- Game over -->
   <div class="overlay" id="over">
-    <h2 class="over-title">MÜRETTEBAT UZAYDA</h2>
-    <p id="overMsg">Kargo uzay boşluğuna savruldu!</p>
+    <h2 class="over-title">CREW ADRIFT</h2>
+    <p id="overMsg">Your cargo tumbled into the void!</p>
     <div class="scoregrid">
-      <div><div class="big" id="overScore">0</div><div class="lbl">Kat</div></div>
-      <div><div class="big" id="overBest">0</div><div class="lbl">Rekor</div></div>
+      <div><div class="big" id="overScore">0</div><div class="lbl">Floor</div></div>
+      <div><div class="big" id="overBest">0</div><div class="lbl">Best</div></div>
       <div><div class="big" id="overPerfect">0</div><div class="lbl">Perfect</div></div>
-      <div><div class="big" id="overCombo">0</div><div class="lbl">En İyi Combo</div></div>
+      <div><div class="big" id="overCombo">0</div><div class="lbl">Best Combo</div></div>
     </div>
-    <button class="btn" data-start>Tekrar Dene</button>
+    <button class="btn" id="continueBtn">▶ Continue <span class="pill" id="continueCount">1</span></button>
+    <button class="btn ghost" data-start>Try Again</button>
+    <button class="btn ghost" id="overHome">Home</button>
   </div>
 
-  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · prototip v0.1</div>
+  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · prototype v0.2</div>
 
   <script src="js/utils.js"></script>
   <script src="js/audio.js"></script>

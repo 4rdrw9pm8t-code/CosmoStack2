@@ -1,0 +1,2189 @@
+<style>
+/* =========================================================================
+ * GALACTIC STACK: CHAOS CARGO — UI / neon theme
+ * ========================================================================= */
+:root {
+  --green: #3fe06a;
+  --blue: #33d9e6;
+  --cyan: #3fe0d0;
+  --magenta: #ff3fa0;
+  --red: #ff3d6e;
+  --purple: #12092b;
+  --gold: #ffcf4d;
+  --ink: #eaf6f2;
+  --font: 'Rajdhani', 'Chakra Petch', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #05010f; }
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  user-select: none; -webkit-user-select: none; touch-action: none;
+  position: fixed; inset: 0;
+}
+
+#game {
+  position: absolute;
+  image-rendering: -webkit-optimize-contrast;
+  background: #05010f;
+}
+
+/* soft vignette + inner glow for depth */
+body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 3;
+  background: radial-gradient(120% 90% at 50% 42%, rgba(0,0,0,0) 55%, rgba(3,1,12,0.55) 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.5);
+}
+
+/* ---------- HUD ---------- */
+#hud {
+  position: fixed; inset: 0; pointer-events: none; z-index: 5;
+  display: flex; flex-direction: column;
+}
+.hud-top {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: max(12px, env(safe-area-inset-top)) 14px 0;
+}
+.hud-panel {
+  position: relative; min-width: 120px;
+  padding: 7px 16px 8px;
+  background: linear-gradient(180deg, rgba(20, 34, 54, 0.86), rgba(10, 18, 32, 0.86));
+  border: 1.5px solid rgba(63, 224, 208, 0.55);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  box-shadow: 0 0 22px rgba(63, 224, 208, 0.14), inset 0 0 12px rgba(63, 224, 208, 0.08);
+  backdrop-filter: blur(4px);
+}
+.hud-panel.right { text-align: right; }
+.plabel { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--cyan); opacity: 0.9; font-weight: 700; }
+.pval {
+  font-size: 40px; font-weight: 800; line-height: 0.92; color: #fff;
+  text-shadow: 0 0 16px rgba(63, 224, 208, 0.55), 0 2px 0 rgba(0, 0, 0, 0.4);
+  display: flex; align-items: center; gap: 8px;
+}
+.hud-panel.right .pval { justify-content: flex-end; }
+.coin { font-size: 24px; filter: drop-shadow(0 0 6px rgba(255, 207, 77, 0.6)); }
+.psub { font-size: 12px; letter-spacing: 1px; opacity: 0.72; margin-top: 3px; }
+.psub b { color: var(--cyan); }
+#lives { font-size: 18px; letter-spacing: 2px; color: var(--red); text-shadow: 0 0 8px rgba(255, 61, 110, 0.6); }
+
+.hud-mid { flex: 1; text-align: center; padding-top: 6px; }
+#zone {
+  display: inline-block; font-size: 12px; letter-spacing: 3px; text-transform: uppercase;
+  opacity: 0.85; color: var(--cyan);
+  background: rgba(10, 18, 32, 0.5); padding: 4px 12px; border-radius: 20px;
+  border: 1px solid rgba(63,224,208,0.2);
+}
+#combo { margin-top: 10px; font-size: 26px; font-weight: 800; color: var(--gold); text-shadow: 0 0 14px rgba(255, 207, 77, 0.85); }
+
+.hud-btns { position: absolute; right: 14px; top: 96px; display: flex; flex-direction: column; gap: 8px; }
+.iconbtn {
+  pointer-events: auto;
+  background: rgba(10, 20, 40, 0.55); border: 1px solid rgba(63, 224, 208, 0.35);
+  color: var(--ink); width: 40px; height: 40px; border-radius: 12px;
+  font-size: 18px; cursor: pointer; backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center;
+}
+.iconbtn:active { transform: scale(0.92); }
+
+.hud-bottom { margin-top: auto; padding: 0 0 max(18px, env(safe-area-inset-bottom)); text-align: center; }
+#hint { font-size: 14px; letter-spacing: 2px; opacity: 0; text-transform: uppercase; transition: opacity 0.4s; }
+body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.2; } }
+
+/* ---------- Banner (milestones / zones) ---------- */
+#banner {
+  position: fixed; top: 30%; left: 0; right: 0; z-index: 6; text-align: center;
+  pointer-events: none; opacity: 0; transform: translateY(14px) scale(0.9);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(.2,1.4,.3,1);
+}
+#banner.show { opacity: 1; transform: translateY(0) scale(1); }
+#banner .b-main {
+  display: block; font-size: 44px; font-weight: 800; letter-spacing: 1px; color: #fff;
+  text-shadow: 0 0 22px var(--cyan), 0 3px 0 rgba(0,0,0,0.4);
+}
+#banner .b-sub { display: block; font-size: 15px; letter-spacing: 4px; text-transform: uppercase; color: var(--cyan); margin-top: 4px; }
+
+/* ---------- Overlays ---------- */
+.overlay {
+  position: fixed; inset: 0; z-index: 10;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; text-align: center;
+  background: radial-gradient(ellipse at center, rgba(18, 9, 43, 0.6), rgba(5, 1, 15, 0.92));
+  backdrop-filter: blur(3px);
+}
+.overlay.show { display: flex; animation: fade 0.35s ease; }
+@keyframes fade { from { opacity: 0; } }
+#overlayTap { position: fixed; inset: 0; z-index: 4; }
+
+.logo {
+  font-size: clamp(38px, 12vw, 66px); font-weight: 800; line-height: 0.92; letter-spacing: 1px;
+  background: linear-gradient(180deg, var(--green), var(--blue));
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 24px rgba(63, 224, 106, 0.45));
+}
+.logo .sub {
+  display: block; font-size: clamp(14px, 4.5vw, 22px); letter-spacing: 6px; margin-top: 6px;
+  color: var(--magenta); -webkit-text-fill-color: var(--magenta);
+  filter: drop-shadow(0 0 12px rgba(255, 63, 160, 0.6));
+}
+.tagline { margin: 18px 0 8px; opacity: 0.72; font-size: 15px; letter-spacing: 0.5px; max-width: 320px; line-height: 1.5; }
+
+.btn {
+  pointer-events: auto; margin-top: 16px;
+  padding: 15px 46px; font-family: var(--font); font-size: 20px; font-weight: 800;
+  letter-spacing: 3px; text-transform: uppercase; cursor: pointer;
+  color: #05010f; border: none; border-radius: 16px;
+  background: linear-gradient(180deg, var(--green), #17a34f);
+  box-shadow: 0 0 30px rgba(63, 224, 106, 0.5), inset 0 -4px 0 rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s;
+  display: inline-flex; align-items: center; gap: 10px;
+}
+.btn:active { transform: scale(0.95); }
+.btn.ghost {
+  background: transparent; color: var(--cyan);
+  border: 1px solid rgba(63, 224, 208, 0.45); box-shadow: none;
+  font-size: 15px; padding: 12px 30px; margin-top: 12px;
+}
+.pill { background: rgba(0,0,0,0.25); border-radius: 20px; padding: 1px 10px; font-size: 15px; }
+
+.legend {
+  margin-top: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px;
+  font-size: 12px; opacity: 0.85; max-width: 350px; text-align: left;
+}
+.legend span { display: flex; align-items: center; gap: 7px; }
+.legend b { width: 16px; height: 16px; border-radius: 4px; display: inline-block; flex: none; box-shadow: 0 0 8px currentColor; }
+
+.over-title { font-size: 40px; font-weight: 800; color: var(--red); text-shadow: 0 0 20px rgba(255, 61, 110, 0.6); }
+#overMsg { margin: 10px 0 4px; opacity: 0.8; font-size: 15px; max-width: 300px; }
+.scoregrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 30px; margin: 20px 0 4px; }
+.scoregrid .big { font-size: 44px; font-weight: 800; color: var(--green); line-height: 1; }
+.scoregrid .lbl { font-size: 11px; letter-spacing: 2px; opacity: 0.6; text-transform: uppercase; }
+
+.credit { position: fixed; bottom: 6px; width: 100%; text-align: center; font-size: 10px; opacity: 0.3; z-index: 11; letter-spacing: 1px; }
+
+</style>
+<canvas id="game" width="480" height="800"></canvas>
+
+  <!-- Background tap layer (starts / drops when no overlay is open) -->
+  <div id="overlayTap"></div>
+
+  <!-- Milestone / zone banner -->
+  <div id="banner"><span class="b-main"></span><span class="b-sub"></span></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-panel left">
+        <div class="plabel">FLOOR</div>
+        <div class="pval" id="score">0</div>
+        <div class="psub">BEST <b id="best">0</b> · <span id="meters">0</span>m</div>
+      </div>
+      <div class="hud-mid">
+        <div id="zone">Colony Surface</div>
+        <div id="combo"></div>
+      </div>
+      <div class="hud-panel right">
+        <div class="plabel">CREDITS</div>
+        <div class="pval"><span id="credits">0</span><span class="coin">🪐</span></div>
+        <div class="psub"><span id="lives">♥♥♥</span></div>
+      </div>
+    </div>
+    <div class="hud-btns">
+      <button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸</button>
+      <button class="iconbtn" id="muteBtn" aria-label="Mute">🔊</button>
+    </div>
+    <div class="hud-bottom">
+      <div id="hint">Tap to drop</div>
+    </div>
+  </div>
+
+  <!-- Main menu -->
+  <div class="overlay" id="menu">
+    <h1 class="logo">GALACTIC STACK<span class="sub">CHAOS CARGO</span></h1>
+    <p class="tagline">Drop the cargo from the tractor-beam claw at the perfect moment. Slice it, stack it, and build a tower from a cozy home all the way to a black hole.</p>
+    <button class="btn" data-start>Play</button>
+    <button class="btn ghost" id="dailyBtn">🗓 Daily Challenge</button>
+    <div class="legend">
+      <span><b style="color:#3fe0d0;background:#3fe0d0"></b> Standard — reliable</span>
+      <span><b style="color:#4fe07a;background:#4fe07a"></b> Live cargo — wobbles</span>
+      <span><b style="color:#7fe9ff;background:#7fe9ff"></b> Liquid N₂ — light</span>
+      <span><b style="color:#c08bff;background:#c08bff"></b> Anti-gravity — freezes</span>
+      <span><b style="color:#ff5d3d;background:#ff5d3d"></b> Explosive — be perfect!</span>
+      <span><b style="color:#ffcf4d;background:#ffcf4d"></b> 3× Perfect — shield</span>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div class="overlay" id="pause">
+    <h2 class="over-title" style="color:var(--cyan)">PAUSED</h2>
+    <button class="btn" id="resumeBtn">Resume</button>
+    <button class="btn ghost" id="restartBtn">Restart</button>
+    <button class="btn ghost" id="homeBtn">Home</button>
+  </div>
+
+  <!-- Game over -->
+  <div class="overlay" id="over">
+    <h2 class="over-title">CREW ADRIFT</h2>
+    <p id="overMsg">Your cargo tumbled into the void!</p>
+    <div class="scoregrid">
+      <div><div class="big" id="overScore">0</div><div class="lbl">Floor</div></div>
+      <div><div class="big" id="overBest">0</div><div class="lbl">Best</div></div>
+      <div><div class="big" id="overPerfect">0</div><div class="lbl">Perfect</div></div>
+      <div><div class="big" id="overCombo">0</div><div class="lbl">Best Combo</div></div>
+    </div>
+    <button class="btn" id="continueBtn">▶ Continue <span class="pill" id="continueCount">1</span></button>
+    <button class="btn ghost" data-start>Try Again</button>
+    <button class="btn ghost" id="overHome">Home</button>
+  </div>
+
+  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · prototype v0.2</div>
+<script>
+/* ===== utils.js ===== */
+/* =========================================================================
+ * GALACTIC STACK: CHAOS CARGO
+ * utils.js — matematik, rastgelelik ve yardımcı fonksiyonlar
+ * ========================================================================= */
+(function (global) {
+  'use strict';
+
+  const U = {};
+
+  // --- Temel matematik -----------------------------------------------------
+  U.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  U.lerp = (a, b, t) => a + (b - a) * t;
+  U.inv = (a, b, v) => (b - a === 0 ? 0 : (v - a) / (b - a));
+  U.map = (v, a, b, c, d) => U.lerp(c, d, U.inv(a, b, v));
+  U.sign = (v) => (v < 0 ? -1 : 1);
+  U.approach = (cur, target, dt, speed) => {
+    // çerçeve bağımsız yumuşak yaklaşma (exponential smoothing)
+    const t = 1 - Math.exp(-speed * dt);
+    return cur + (target - cur) * t;
+  };
+
+  // --- Easing --------------------------------------------------------------
+  U.easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+  U.easeInCubic = (t) => t * t * t;
+  U.easeOutBack = (t) => {
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+  U.easeOutElastic = (t) => {
+    const c4 = (2 * Math.PI) / 3;
+    return t === 0 ? 0 : t === 1 ? 1 : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * c4) + 1;
+  };
+
+  // --- Deterministik RNG (mulberry32) --------------------------------------
+  U.makeRng = (seed) => {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  U.range = (rng, a, b) => a + (b - a) * rng();
+  U.pick = (rng, arr) => arr[(rng() * arr.length) | 0];
+
+  // --- Renk yardımcıları ---------------------------------------------------
+  // Hem "#rrggbb"/"#rgb" hem "rgb(r,g,b)" girişini [r,g,b] olarak ayrıştırır
+  U.parseColor = (c) => {
+    if (Array.isArray(c)) return c;
+    if (typeof c !== 'string') return [255, 255, 255];
+    const s = c.trim();
+    if (s[0] === '#') {
+      let h = s.slice(1);
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      return [parseInt(h.substring(0, 2), 16), parseInt(h.substring(2, 4), 16), parseInt(h.substring(4, 6), 16)];
+    }
+    const m = s.match(/rgba?\(([^)]+)\)/i);
+    if (m) { const p = m[1].split(',').map((v) => parseFloat(v)); return [p[0] | 0, p[1] | 0, p[2] | 0]; }
+    return [255, 255, 255];
+  };
+  U.rgba = (col, a) => { const [r, g, b] = U.parseColor(col); return `rgba(${r},${g},${b},${a})`; };
+  U.mix = (colA, colB, t) => {
+    const a = U.parseColor(colA), b = U.parseColor(colB);
+    return `rgb(${Math.round(U.lerp(a[0], b[0], t))},${Math.round(U.lerp(a[1], b[1], t))},${Math.round(U.lerp(a[2], b[2], t))})`;
+  };
+
+  // --- Yuvarlatılmış dikdörtgen path ---------------------------------------
+  U.roundRect = (ctx, x, y, w, h, r) => {
+    const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  };
+
+  global.GS = global.GS || {};
+  global.GS.U = U;
+})(window);
+
+/* ===== audio.js ===== */
+/* =========================================================================
+ * GALACTIC STACK: CHAOS CARGO
+ * audio.js — WebAudio ile prosedürel synth ses motoru
+ * Harici ses dosyası yok; her efekt canlı sentezlenir.
+ * ========================================================================= */
+(function (global) {
+  'use strict';
+
+  const Audio = {
+    ctx: null,
+    master: null,
+    muted: false,
+    // Do-Re-Mi-Fa-Sol yükselen combo dizisi (majör pentatonik + oktav çıkışları)
+    scale: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36],
+    baseFreq: 261.63, // C4
+  };
+
+  Audio.init = function () {
+    if (this.ctx) return;
+    const AC = global.AudioContext || global.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.32;
+    this.master.connect(this.ctx.destination);
+  };
+
+  Audio.resume = function () {
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  };
+
+  Audio.setMuted = function (m) {
+    this.muted = m;
+    if (this.master) this.master.gain.value = m ? 0 : 0.32;
+  };
+
+  Audio._noteFreq = function (semitones) {
+    return this.baseFreq * Math.pow(2, semitones / 12);
+  };
+
+  // Genel amaçlı ton üretici (ADSR benzeri zarf)
+  Audio._blip = function (opts) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = opts.type || 'sine';
+    o.frequency.setValueAtTime(opts.freq, t);
+    if (opts.glideTo) {
+      o.frequency.exponentialRampToValueAtTime(opts.glideTo, t + (opts.dur || 0.2));
+    }
+    const peak = opts.gain != null ? opts.gain : 0.6;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + (opts.attack || 0.005));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (opts.dur || 0.2));
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + (opts.dur || 0.2) + 0.02);
+  };
+
+  // "Perfect" — combo sayısına göre skalada yukarı tırmanan parlak nota
+  Audio.perfect = function (comboIndex) {
+    if (!this.ctx) return;
+    const idx = Math.min(comboIndex, this.scale.length - 1);
+    const semi = this.scale[idx];
+    const f = this._noteFreq(semi);
+    this._blip({ type: 'triangle', freq: f, dur: 0.28, gain: 0.5, attack: 0.004 });
+    // üstte hafif "parıltı" oktavı
+    this._blip({ type: 'sine', freq: f * 2, dur: 0.18, gain: 0.18, attack: 0.004 });
+  };
+
+  // Normal yerleşme "tık"
+  Audio.place = function () {
+    this._blip({ type: 'sine', freq: 180, glideTo: 120, dur: 0.12, gain: 0.4 });
+  };
+
+  // Plazma jilet kesimi — kısa gürültülü zzt
+  Audio.slice = function () {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const dur = 0.16;
+    const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * dur, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2600, t);
+    bp.frequency.exponentialRampToValueAtTime(900, t + dur);
+    bp.Q.value = 4;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp).connect(g).connect(this.master);
+    src.start(t);
+  };
+
+  // Combo bozulunca düşen ıskalama sesi
+  Audio.miss = function () {
+    this._blip({ type: 'sawtooth', freq: 220, glideTo: 70, dur: 0.35, gain: 0.35 });
+  };
+
+  // Patlama (kırılgan kargo / oyun sonu)
+  Audio.boom = function () {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const dur = 0.5;
+    const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * dur, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.5);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(900, t);
+    lp.frequency.exponentialRampToValueAtTime(60, t + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.9, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(lp).connect(g).connect(this.master);
+    src.start(t);
+    this._blip({ type: 'sine', freq: 90, glideTo: 40, dur: 0.4, gain: 0.5 });
+  };
+
+  // Kalkan / aura belirme sesi
+  Audio.shield = function () {
+    this._blip({ type: 'sine', freq: 400, glideTo: 900, dur: 0.4, gain: 0.25 });
+    this._blip({ type: 'triangle', freq: 600, glideTo: 1200, dur: 0.4, gain: 0.15 });
+  };
+
+  // UI dokunuş
+  Audio.ui = function () {
+    this._blip({ type: 'triangle', freq: 520, dur: 0.08, gain: 0.3 });
+  };
+
+  global.GS = global.GS || {};
+  global.GS.Audio = Audio;
+})(window);
+
+/* ===== particles.js ===== */
+/* =========================================================================
+ * GALACTIC STACK: CHAOS CARGO
+ * particles.js — parçacık sistemi (kıvılcım, kesim parçaları, yıldızlar)
+ * ========================================================================= */
+(function (global) {
+  'use strict';
+  const U = global.GS.U;
+
+  class Particles {
+    constructor() { this.list = []; }
+    clear() { this.list.length = 0; }
+
+    spawn(p) { this.list.push(Object.assign({
+      x: 0, y: 0, vx: 0, vy: 0, life: 1, maxLife: 1,
+      size: 3, color: '#ffffff', gravity: 0, drag: 0.98,
+      glow: true, shape: 'rect', rot: 0, vr: 0,
+    }, p)); }
+
+    // Plazma jilet kıvılcımları
+    slice(x, y, color) {
+      for (let i = 0; i < 22; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 2 + Math.random() * 6;
+        this.spawn({
+          x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1,
+          life: 0.5 + Math.random() * 0.4, maxLife: 0.9,
+          size: 1.5 + Math.random() * 2.5, color, gravity: 0.25, shape: 'spark',
+        });
+      }
+    }
+
+    // Perfect yıldız patlaması
+    perfect(x, y, color) {
+      for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * Math.PI * 2;
+        const sp = 3 + Math.random() * 4;
+        this.spawn({
+          x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          life: 0.6 + Math.random() * 0.5, maxLife: 1.1,
+          size: 2 + Math.random() * 3, color, gravity: 0.02, drag: 0.94, shape: 'star',
+          rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.4,
+        });
+      }
+    }
+
+    // Patlama bulutu
+    explosion(x, y) {
+      const cols = ['#ff0055', '#ff8800', '#ffdd00', '#ffffff'];
+      for (let i = 0; i < 46; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 2 + Math.random() * 9;
+        this.spawn({
+          x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          life: 0.5 + Math.random() * 0.6, maxLife: 1.1,
+          size: 2 + Math.random() * 5, color: U.pick(Math.random, cols),
+          gravity: 0.12, drag: 0.93, shape: 'spark',
+        });
+      }
+    }
+
+    // Combo/aura toplanan enerji izi
+    trail(x, y, color) {
+      this.spawn({
+        x, y, vx: (Math.random() - 0.5) * 0.6, vy: -0.4 - Math.random(),
+        life: 0.6, maxLife: 0.6, size: 1.5 + Math.random() * 2, color,
+        gravity: -0.02, drag: 0.96, shape: 'spark',
+      });
+    }
+
+    update(dt) {
+      const step = dt * 60;
+      for (let i = this.list.length - 1; i >= 0; i--) {
+        const p = this.list[i];
+        p.vy += p.gravity * step;
+        p.vx *= Math.pow(p.drag, step);
+        p.vy *= Math.pow(p.drag, step);
+        p.x += p.vx * step;
+        p.y += p.vy * step;
+        p.rot += p.vr * step;
+        p.life -= dt;
+        if (p.life <= 0) this.list.splice(i, 1);
+      }
+    }
+
+    draw(ctx) {
+      ctx.save();
+      for (const p of this.list) {
+        const a = U.clamp(p.life / p.maxLife, 0, 1);
+        ctx.globalAlpha = a;
+        if (p.glow) { ctx.shadowColor = p.color; ctx.shadowBlur = 8; }
+        ctx.fillStyle = p.color;
+        if (p.shape === 'star') {
+          this._star(ctx, p.x, p.y, p.size * (0.5 + a), p.rot);
+        } else if (p.shape === 'spark') {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          const ang = Math.atan2(p.vy, p.vx);
+          ctx.rotate(ang);
+          const len = p.size * (1 + Math.min(4, Math.hypot(p.vx, p.vy) * 0.5));
+          U.roundRect(ctx, -len / 2, -p.size / 2, len, p.size, p.size / 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        }
+      }
+      ctx.restore();
+    }
+
+    _star(ctx, x, y, r, rot) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const o = (i / 5) * Math.PI * 2 - Math.PI / 2;
+        const inr = (i + 0.5) / 5 * Math.PI * 2 - Math.PI / 2;
+        ctx.lineTo(Math.cos(o) * r, Math.sin(o) * r);
+        ctx.lineTo(Math.cos(inr) * r * 0.45, Math.sin(inr) * r * 0.45);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  global.GS = global.GS || {};
+  global.GS.Particles = Particles;
+})(window);
+
+/* ===== cargo.js ===== */
+/* =========================================================================
+ * GALACTIC STACK: CHAOS CARGO
+ * cargo.js — kargo türleri + "ev katı" modül çizimi
+ *
+ * Sanat yönü: "evden uzaya" — her yerleşen modül bir bina katıdır.
+ *   home (0-15)  : cozy ev katı (sıcak pencere ışığı, çiçeklik, tente)
+ *   apt  (15-40) : apartman bloğu (pencere ızgarası, klima, tabela)
+ *   pod  (40+)   : uzay habitat pod'u (lombozlar, cyan paneller, anten)
+ * İçlerinde uzaylı/robot/astronot yaşar; kule sallandıkça panikler.
+ * ========================================================================= */
+(function (global) {
+  'use strict';
+  const U = global.GS.U;
+
+  const PAL = {
+    green: '#3fe06a', blue: '#33d9e6', red: '#ff3d6e',
+    purple: '#12092b', gold: '#ffcf4d', white: '#eaf6f2',
+  };
+
+  const MAT = {
+    cyan: '#3fe0d0', magenta: '#ff3fa0',
+    warm: '#ffd07a', warm2: '#ff9d3c', curtain: '#f0e6d2',
+    roof: '#4a3a2e', door: '#6a4632', railing: '#7f8b9a',
+    glassDark: '#12212e', plaque: '#2b3242', rim: '#d3dce6',
+  };
+
+  const OUTLINE = '#171320';
+  const OW = 2.4;
+
+  // zoneStyle facade taban tonları
+  const FACADE = {
+    home: '#b98a5e',
+    apt: '#7f8794',
+    pod: '#8893a6',
+  };
+
+  const TYPES = {
+    metal: { id: 'metal', name: 'Standart', color: PAL.blue, accent: MAT.cyan, weight: 1.0, glyph: 'box', swayFn: () => 0, desc: 'Güvenilir, öngörülebilir kat.' },
+    living: { id: 'living', name: 'Canlı Kargo', color: PAL.green, accent: '#4fe07a', weight: 1.0, glyph: 'bio', swayFn: (t) => Math.sin(t * 7.3) * 10 + Math.sin(t * 2.1) * 4, desc: 'İçindeki yaratık ağırlık merkezini kaydırır.' },
+    liquid: { id: 'liquid', name: 'Sıvı Azot', color: '#7fe9ff', accent: '#7fe9ff', weight: 0.55, glyph: 'cryo', swayFn: (t) => Math.sin(t * 3.7 + Math.sin(t * 1.3)) * 14, desc: 'Çok hafif, düzensiz yalpalar.' },
+    blackhole: { id: 'blackhole', name: 'Anti-Graviti', color: '#c08bff', accent: '#c08bff', weight: 1.3, glyph: 'grav', onPlace: (game) => { game.stabilizeTower(2.0); game.audio.shield(); }, swayFn: () => 0, desc: 'Kuleyi 2 sn dondurur — nefes al.' },
+    fragile: { id: 'fragile', name: 'Patlayıcı', color: PAL.red, accent: '#ff5d3d', weight: 0.9, glyph: 'haz', risk: 'fragile', swayFn: () => 0, desc: 'Mükemmele yakın oturmazsa patlar.' },
+  };
+
+  function pickType(rng, floor) {
+    if (floor < 4) return TYPES.metal;
+    const chaos = U.clamp(U.map(floor, 4, 60, 0.15, 0.62), 0.15, 0.62);
+    if (rng() > 1 - chaos) {
+      const specials = [TYPES.living, TYPES.liquid, TYPES.blackhole, TYPES.fragile];
+      const w = [0.34, 0.30, 0.18, 0.18];
+      let r = rng(), acc = 0;
+      for (let i = 0; i < specials.length; i++) { acc += w[i]; if (r <= acc) return specials[i]; }
+      return specials[0];
+    }
+    return TYPES.metal;
+  }
+
+  function styleForFloor(f) { return f < 15 ? 'home' : f < 40 ? 'apt' : 'pod'; }
+
+  // --- yardımcılar ---
+  function strokePath(ctx, c, w) { ctx.strokeStyle = c || OUTLINE; ctx.lineWidth = w || OW; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); }
+
+  function drawGlyph(ctx, cx, cy, s, glyph, color) {
+    ctx.save(); ctx.translate(cx, cy); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    if (glyph === 'box') { U.roundRect(ctx, -s, -s * 0.8, s * 2, s * 1.6, 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-s, -s * 0.3); ctx.lineTo(s, -s * 0.3); ctx.stroke(); }
+    else if (glyph === 'bio') { ctx.beginPath(); ctx.arc(0, 0, s * 0.9, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, s * 0.32, 0, Math.PI * 2); ctx.fill(); }
+    else if (glyph === 'cryo') { for (let i = 0; i < 3; i++) { ctx.save(); ctx.rotate((i / 3) * Math.PI); ctx.beginPath(); ctx.moveTo(-s, 0); ctx.lineTo(s, 0); ctx.stroke(); ctx.restore(); } }
+    else if (glyph === 'grav') { ctx.beginPath(); ctx.arc(0, 0, s * 0.4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(0, 0, s, s * 0.4, 0, 0, Math.PI * 2); ctx.stroke(); }
+    else if (glyph === 'haz') { ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s, s * 0.7); ctx.lineTo(-s, s * 0.7); ctx.closePath(); ctx.stroke(); ctx.font = `bold ${Math.floor(s * 1.1)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', 0, s * 0.15); }
+    ctx.restore();
+  }
+
+  // karakter: uzaylı/robot/astronot
+  function drawChar(ctx, cx, footY, kind, o) {
+    o = o || {}; const s = o.scale || 1; const flip = o.flip ? -1 : 1;
+    const panic = o.panic || 0; const t = o.t || 0; const ph = o.phase || 0;
+    const wob = panic > 0.3 ? Math.sin(t * 16 + ph) * 2 * panic : 0;
+    ctx.save(); ctx.translate(cx + wob, footY); ctx.scale(s * flip, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const bodyH = 9, headR = 4.2;
+    let suit, skin, visor;
+    if (kind === 'alien') { suit = '#ff8a3d'; skin = '#7fd86a'; visor = null; }
+    else if (kind === 'robot') { suit = '#aeb8c6'; skin = '#c9d3df'; visor = MAT.cyan; }
+    else { suit = '#eef3f8'; skin = '#eef3f8'; visor = '#3a6ea5'; }
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-1.6, -0.5); ctx.lineTo(-1.6, -3.5); ctx.moveTo(1.6, -0.5); ctx.lineTo(1.6, -3.5); ctx.stroke();
+    ctx.fillStyle = suit; U.roundRect(ctx, -3, -bodyH - 3, 6, bodyH, 2.4); ctx.fill(); strokePath(ctx, OUTLINE, 1.8);
+    const shoulderY = -bodyH - 1; const wave = Math.sin(t * 6 + ph) * 0.5 + 0.5;
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.2;
+    if (panic > 0.4) {
+      const a = 2 + wave * 1.5;
+      ctx.beginPath(); ctx.moveTo(-2.5, shoulderY); ctx.lineTo(-4.5, shoulderY - 3 - a); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2.5, shoulderY); ctx.lineTo(4.5, shoulderY - 3 - a); ctx.stroke();
+    } else {
+      const wy = shoulderY - 3 - wave * 3;
+      ctx.beginPath(); ctx.moveTo(2, shoulderY); ctx.lineTo(4.5, wy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-2, shoulderY); ctx.lineTo(-3.5, shoulderY + 2); ctx.stroke();
+    }
+    const hy = -bodyH - 3 - headR; ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(0, hy, headR, 0, Math.PI * 2); ctx.fill(); strokePath(ctx, OUTLINE, 1.8);
+    if (kind === 'astro' || kind === 'robot') {
+      ctx.fillStyle = visor; U.roundRect(ctx, -headR * 0.7, hy - headR * 0.4, headR * 1.4, headR * 0.9, 1.6); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)'; U.roundRect(ctx, -headR * 0.5, hy - headR * 0.25, headR * 0.5, headR * 0.35, 1); ctx.fill();
+    }
+    if (kind === 'alien') {
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(-1.5, hy - 0.3, 1, 1.5, 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(1.5, hy - 0.3, 1, 1.5, -0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, hy - headR); ctx.lineTo(0, hy - headR - 3); ctx.stroke();
+      ctx.fillStyle = PAL.green; ctx.beginPath(); ctx.arc(0, hy - headR - 3.5, 1.3, 0, Math.PI * 2); ctx.fill();
+    }
+    if (kind === 'robot') {
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, hy - headR); ctx.lineTo(0, hy - headR - 3); ctx.stroke();
+      ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(0, hy - headR - 3.5, 1.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // pencere: sıcak ışık + kayıt (mullion) + perde + opsiyonel silüet + lomboz(pod)
+  function drawWindow(ctx, x, y, w, h, style, warmCol, face) {
+    ctx.save();
+    if (style === 'pod') {
+      // lomboz (yuvarlak)
+      const cx = x + w / 2, cy = y + h / 2, r = Math.min(w, h) / 2;
+      const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+      g.addColorStop(0, U.mix(MAT.cyan, '#ffffff', 0.4)); g.addColorStop(1, MAT.glassDark);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = U.rgba('#ffffff', 0.35); ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.7, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
+      if (face) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = face.col; ctx.beginPath(); ctx.arc(cx, cy + r * 0.4, r * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(cx - r * 0.25, cy + r * 0.25, 1, 0, Math.PI * 2); ctx.arc(cx + r * 0.25, cy + r * 0.25, 1, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      ctx.restore(); return;
+    }
+    // square window (home/apartment) — warm light with a soft bloom
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bloom = ctx.createRadialGradient(x + w / 2, y + h / 2, 1, x + w / 2, y + h / 2, w * 0.95);
+    bloom.addColorStop(0, U.rgba(warmCol, 0.35)); bloom.addColorStop(1, U.rgba(warmCol, 0));
+    ctx.fillStyle = bloom;
+    ctx.fillRect(x - w * 0.5, y - h * 0.5, w * 2, h * 2);
+    ctx.restore();
+    const g = ctx.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, U.mix(warmCol, '#ffffff', 0.25)); g.addColorStop(1, U.mix(warmCol, '#c8791f', 0.35));
+    ctx.fillStyle = g; U.roundRect(ctx, x, y, w, h, 2.5); ctx.fill();
+    // silüet (içeride biri)
+    if (face) {
+      ctx.save(); ctx.beginPath(); U.roundRect(ctx, x, y, w, h, 2.5); ctx.clip();
+      ctx.fillStyle = U.rgba('#3a2a12', 0.55);
+      const hx = x + w * (face.side ? 0.34 : 0.66), r = Math.min(w, h) * 0.24;
+      ctx.beginPath(); ctx.arc(hx, y + h * 0.62, r, 0, Math.PI * 2); ctx.fill();
+      U.roundRect(ctx, hx - r, y + h * 0.8, r * 2, h * 0.3, 1); ctx.fill();
+      ctx.restore();
+    }
+    // perde (üst iki kavis)
+    ctx.fillStyle = U.rgba(MAT.curtain, 0.9);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + w * 0.25, y + h * 0.28, x + w * 0.5, y); ctx.quadraticCurveTo(x + w * 0.75, y + h * 0.28, x + w, y); ctx.lineTo(x + w, y); ctx.lineTo(x, y); ctx.closePath(); ctx.fill();
+    // çerçeve + mullion
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; U.roundRect(ctx, x, y, w, h, 2.5); ctx.stroke();
+    ctx.strokeStyle = U.rgba(OUTLINE, 0.7); ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------
+  // Ana kat çizimi
+  // ---------------------------------------------------------------------
+  function drawCargo(ctx, x, y, w, h, type, opts) {
+    opts = opts || {};
+    const cos = opts.cosmetic || {};
+    const style = opts.zoneStyle || 'home';
+    const delivery = opts.mode === 'delivery' || opts.mode === 'crate';
+    const acc = type.accent;
+    const t = opts.t || 0;
+    const panic = opts.panic || 0;
+    const r = Math.min(9, h * 0.2);
+    const warm = type.id === 'living' ? '#bff59a' : type.id === 'liquid' ? '#bfefff' : MAT.warm;
+
+    ctx.save();
+
+    // zemin gölgesi
+    if (opts.glow !== false) {
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
+      ctx.beginPath(); ctx.ellipse(x + w / 2, y + h + 3, w * 0.46, 5, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // --- facade gövde ---
+    const base = FACADE[style] || FACADE.home;
+    const tint = U.mix(base, cos.bodyTint || base, 0.4);
+    const g = ctx.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, U.mix(tint, '#ffffff', 0.16));
+    g.addColorStop(0.6, tint);
+    g.addColorStop(1, U.mix(tint, '#000000', 0.3));
+    ctx.fillStyle = g;
+    U.roundRect(ctx, x, y, w, h, r); ctx.fill();
+
+    // hafif doku (dikey panel çizgileri)
+    ctx.save(); ctx.beginPath(); U.roundRect(ctx, x, y, w, h, r); ctx.clip();
+    ctx.strokeStyle = U.rgba('#000000', 0.08); ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) { const sx = x + (w / 4) * i; ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx, y + h); ctx.stroke(); }
+    ctx.restore();
+
+    U.roundRect(ctx, x, y, w, h, r); strokePath(ctx, OUTLINE, OW);
+
+    // --- üst korniş (kat ayrımı) ---
+    ctx.fillStyle = U.mix(tint, '#000000', 0.28);
+    U.roundRect(ctx, x + 2, y + 2, w - 4, Math.max(4, h * 0.12), 3); ctx.fill();
+    // tür accent şerit (tente / işaret) — tür okunurluğu
+    ctx.fillStyle = acc;
+    U.roundRect(ctx, x + 6, y + h * 0.12 + 2, w - 12, 3.5, 1.5); ctx.fill();
+
+    // --- stile göre çatı/üst detay ---
+    if (style === 'home' && !delivery) {
+      // küçük eğimli saçak
+      ctx.fillStyle = MAT.roof;
+      ctx.beginPath(); ctx.moveTo(x - 2, y + 3); ctx.lineTo(x + w * 0.5, y - 5); ctx.lineTo(x + w + 2, y + 3); ctx.closePath();
+      ctx.fill(); strokePath(ctx, OUTLINE, 1.8);
+    } else if (style === 'apt' && !delivery) {
+      // çatı klima ünitesi + anten
+      ctx.fillStyle = '#5a6270'; U.roundRect(ctx, x + w * 0.6, y - 5, 14, 6, 1.5); ctx.fill(); strokePath(ctx, OUTLINE, 1.6);
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + w * 0.25, y); ctx.lineTo(x + w * 0.25, y - 8); ctx.stroke();
+      ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(x + w * 0.25, y - 9, 1.6, 0, Math.PI * 2); ctx.fill();
+    } else if (style === 'pod' && !delivery) {
+      // pod anteni + cyan ışık
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x + w * 0.7, y); ctx.lineTo(x + w * 0.78, y - 9); ctx.stroke();
+      ctx.fillStyle = MAT.cyan; ctx.beginPath(); ctx.arc(x + w * 0.78, y - 10, 2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // --- pencereler ---
+    const winY = y + h * 0.3, winH = h * 0.42;
+    if (delivery) {
+      // teslim edilen oda: tek büyük pencere + kapı + numara
+      const ww = Math.min(w * 0.4, 46);
+      drawWindow(ctx, x + w * 0.5 - ww * 0.5, winY, ww, winH, style, warm, { side: 1, col: '#7fd86a' });
+      // kapı
+      ctx.fillStyle = MAT.door; U.roundRect(ctx, x + w * 0.16, y + h * 0.42, 12, h * 0.5, 2); ctx.fill(); strokePath(ctx, OUTLINE, 1.6);
+      ctx.fillStyle = MAT.warm2; ctx.beginPath(); ctx.arc(x + w * 0.16 + 9, y + h * 0.68, 1.2, 0, Math.PI * 2); ctx.fill();
+      // tür rozeti
+      ctx.fillStyle = U.rgba('#000', 0.45); ctx.beginPath(); ctx.arc(x + w * 0.82, y + h * 0.5, 8, 0, Math.PI * 2); ctx.fill();
+      drawGlyph(ctx, x + w * 0.82, y + h * 0.5, 5, type.glyph, acc);
+    } else {
+      // yaşam katı: 1-2 pencere (içinde silüet), balkon karakteri
+      if (w > 46) {
+        const ww = Math.min(w * 0.26, 26);
+        const gap = w > 84 ? w * 0.22 : 0;
+        const midx = x + w * (cos.charSide ? 0.4 : 0.6);
+        drawWindow(ctx, midx - ww / 2 - gap / 2, winY, ww, winH, style, warm, { side: cos.charSide, col: cos.windowKind === 'alien' ? '#7fd86a' : '#dfe8f2' });
+        if (gap > 0) drawWindow(ctx, midx - ww / 2 + gap / 2, winY, ww, winH, style, warm, null);
+        // kapı (ev/apartman)
+        if (style !== 'pod') {
+          const dx = x + (cos.charSide ? w - 16 : 6);
+          ctx.fillStyle = U.mix(MAT.door, tint, 0.2); U.roundRect(ctx, dx, y + h * 0.44, 10, h * 0.5, 2); ctx.fill(); strokePath(ctx, OUTLINE, 1.6);
+        }
+      } else {
+        // dar kat: küçük ışık
+        ctx.fillStyle = warm; U.roundRect(ctx, x + w * 0.5 - 5, winY + 3, 10, winH * 0.5, 2); ctx.fill(); strokePath(ctx, OUTLINE, 1.6);
+      }
+
+      // numara plakası
+      if (w > 40) {
+        ctx.fillStyle = MAT.plaque; U.roundRect(ctx, x + w * 0.5 - 16, y + h - 11, 32, 9, 3); ctx.fill();
+        ctx.fillStyle = MAT.rim; ctx.font = `bold ${Math.max(7, Math.floor(h * 0.14))}px system-ui, sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(cos.code || 'No.24', x + w * 0.5, y + h - 6);
+      }
+
+      // balkon + karakter
+      if (cos.hasBalcony && w > 54) {
+        const side = cos.charSide ? -1 : 1;
+        const bx = side > 0 ? x + w - 2 : x - 12 + 2;
+        const balY = y + h * 0.6;
+        // saksı/çiçeklik (ev) veya panel (pod)
+        ctx.fillStyle = MAT.railing;
+        U.roundRect(ctx, bx - (side > 0 ? 0 : 2), balY, 16, 4, 1.5); ctx.fill(); strokePath(ctx, OUTLINE, 1.6);
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(bx, balY); ctx.lineTo(bx, balY - 7); ctx.moveTo(bx + 14, balY); ctx.lineTo(bx + 14, balY - 7); ctx.moveTo(bx, balY - 7); ctx.lineTo(bx + 14, balY - 7); ctx.stroke();
+        if (style === 'home') { // saksı
+          ctx.fillStyle = '#7a4a30'; U.roundRect(ctx, bx + 1, balY - 4, 4, 4, 1); ctx.fill();
+          ctx.fillStyle = PAL.green; ctx.beginPath(); ctx.arc(bx + 3, balY - 5, 2.4, 0, Math.PI * 2); ctx.fill();
+        }
+        drawChar(ctx, bx + 9, balY - 1, cos.charKind || 'alien', { scale: 1.05, panic, t, phase: cos.phase || 0, flip: side < 0 });
+      }
+    }
+
+    // kalkan parıltısı (game.js dışarıdan da çiziyor)
+    if (opts.shieldT) {
+      ctx.strokeStyle = U.rgba(PAL.blue, 0.6 + 0.3 * Math.sin(t * 6));
+      ctx.lineWidth = 2.5; ctx.shadowColor = PAL.blue; ctx.shadowBlur = 14;
+      U.roundRect(ctx, x - 5, y - 5, w + 10, h + 10, r + 4); ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  global.GS = global.GS || {};
+  global.GS.Cargo = { TYPES, PAL, MAT, pickType, drawCargo, drawChar, styleForFloor };
+})(window);
+
+/* ===== background.js ===== */
+/* =========================================================================
+ * GALACTIC STACK: CHAOS CARGO
+ * background.js — "evden uzaya" katmanlı paralaks sahne (referans yönü)
+ *   0-15  : Koloni yüzeyi (kumullar, dok platformları, istasyonlar, halkalı gezegen)
+ *   15-40 : Yörünge (yüzey geri çekilir, yıldızlar çoğalır)
+ *   40+   : Derin uzay (nebula, uzak gezegenler, kara delik)
+ * ========================================================================= */
+(function (global) {
+  'use strict';
+  const U = global.GS.U;
+  const MAT = global.GS.Cargo.MAT;
+  const PAL = global.GS.Cargo.PAL;
+
+  // gece + derin uzay gradyan durakları
+  const SKY = {
+    colony: ['#15294a', '#1d3352', '#3b3a5e', '#6a5570'],
+    orbit: ['#0c1c38', '#122444', '#1a2f55', '#243a66'],
+    deep: ['#050912', '#0a1024', '#0e0a28', '#160a34'],
+  };
+
+  class Background {
+    constructor(rng) {
+      this.rng = rng;
+      this.t = 0; this.bhPhase = 0;
+      this.stars = [];
+      for (let i = 0; i < 150; i++) {
+        this.stars.push({ x: rng(), y: rng(), z: 0.2 + rng() * 1.3, r: 0.4 + rng() * 1.7, tw: rng() * Math.PI * 2 });
+      }
+      // nebula clouds (deep-space richness)
+      this.nebula = [
+        { x: 0.28, y: 0.35, r: 150, hue: '#3a2a6a' },
+        { x: 0.7, y: 0.6, r: 190, hue: '#2a4a6a' },
+        { x: 0.5, y: 0.15, r: 120, hue: '#5a2a5a' },
+      ];
+      // shooting star
+      this.shoot = null; this.shootTimer = 2 + rng() * 4;
+      // mid-ground space stations (silhouettes)
+      this.stations = [
+        { x: 0.14, y: 0.52, s: 1.0, kind: 'saucer' },
+        { x: 0.86, y: 0.44, s: 0.8, kind: 'tower' },
+        { x: 0.72, y: 0.6, s: 0.6, kind: 'ship' },
+      ];
+      this.planet = { x: 0.8, y: 0.2, r: 62 };
+    }
+
+    _zone(floor) {
+      if (floor <= 15) return { a: 'colony', b: 'orbit', t: U.clamp(U.map(floor, 9, 17, 0, 1), 0, 1) };
+      if (floor <= 40) return { a: 'orbit', b: 'deep', t: U.clamp(U.map(floor, 33, 44, 0, 1), 0, 1) };
+      return { a: 'deep', b: 'deep', t: 1 };
+    }
+
+    zoneName(floor) {
+      if (floor < 15) return 'Colony Surface';
+      if (floor < 40) return 'Orbit';
+      if (floor < 70) return 'Deep Space';
+      return 'Event Horizon';
+    }
+
+    update(dt) {
+      this.t += dt; this.bhPhase += dt * 0.3;
+      // shooting star lifecycle
+      if (this.shoot) {
+        this.shoot.x += this.shoot.vx * dt; this.shoot.y += this.shoot.vy * dt; this.shoot.life -= dt;
+        if (this.shoot.life <= 0) this.shoot = null;
+      } else {
+        this.shootTimer -= dt;
+        if (this.shootTimer <= 0) {
+          this.shootTimer = 3 + this.rng() * 6;
+          const fromLeft = this.rng() > 0.5;
+          this.shoot = {
+            x: fromLeft ? -0.1 : 1.1, y: 0.05 + this.rng() * 0.4,
+            vx: (fromLeft ? 1 : -1) * (0.5 + this.rng() * 0.4), vy: 0.25 + this.rng() * 0.2,
+            life: 0.8, maxLife: 0.8,
+          };
+        }
+      }
+    }
+
+    _drawNebula(ctx, W, H, camScroll, vis) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const n of this.nebula) {
+        const cy = ((n.y + camScroll * 0.00007) % 1.3) * H;
+        const g = ctx.createRadialGradient(n.x * W, cy, 4, n.x * W, cy, n.r);
+        g.addColorStop(0, U.rgba(n.hue, 0.28 * vis));
+        g.addColorStop(1, U.rgba(n.hue, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(n.x * W, cy, n.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawShoot(ctx, W, H) {
+      if (!this.shoot) return;
+      const s = this.shoot, a = U.clamp(s.life / s.maxLife, 0, 1);
+      const x = s.x * W, y = s.y * H, tx = x - s.vx * W * 0.08, ty = y - s.vy * H * 0.08;
+      ctx.save();
+      const g = ctx.createLinearGradient(x, y, tx, ty);
+      g.addColorStop(0, U.rgba('#eaf6f2', a)); g.addColorStop(1, U.rgba('#eaf6f2', 0));
+      ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.shadowColor = '#eaf6f2'; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.restore();
+    }
+
+    draw(ctx, W, H, floor, camScroll) {
+      const z = this._zone(floor);
+      const A = SKY[z.a], B = SKY[z.b];
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, U.mix(A[0], B[0], z.t));
+      g.addColorStop(0.42, U.mix(A[1], B[1], z.t));
+      g.addColorStop(0.72, U.mix(A[2], B[2], z.t));
+      g.addColorStop(1, U.mix(A[3], B[3], z.t));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+      // nebula clouds (grow in with altitude)
+      const nebVis = U.clamp(U.map(floor, 25, 55, 0, 1), 0, 1);
+      if (nebVis > 0) this._drawNebula(ctx, W, H, camScroll, nebVis);
+
+      // stars
+      const starVis = U.clamp(U.map(floor, 2, 16, 0.35, 1), 0.35, 1);
+      ctx.save();
+      for (const s of this.stars) {
+        const py = ((s.y + camScroll * 0.00016 * s.z) % 1 + 1) % 1;
+        const tw = 0.5 + 0.5 * Math.sin(this.t * 2 + s.tw);
+        ctx.globalAlpha = starVis * (0.3 + tw * 0.6);
+        ctx.fillStyle = '#eaf6f2';
+        ctx.beginPath(); ctx.arc(s.x * W, py * H, s.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      this._drawShoot(ctx, W, H);
+
+      // halkalı gezegen (paralaks, yavaş yükselir)
+      this._planet(ctx, W, H, camScroll);
+
+      // orta plan istasyonlar (koloni/yörüngede)
+      const stVis = U.clamp(U.map(floor, 30, 52, 1, 0.15), 0.15, 1);
+      ctx.save();
+      ctx.globalAlpha = stVis;
+      for (const st of this.stations) {
+        const sy = st.y + camScroll * 0.00022;
+        this._station(ctx, st.x * W, (sy % 1.3) * H, st.s, st.kind);
+      }
+      ctx.restore();
+
+      // kara delik (yüksekte)
+      const bhVis = U.clamp(U.map(floor, 55, 75, 0, 1), 0, 1);
+      if (bhVis > 0) this._blackhole(ctx, W, H, bhVis);
+
+      // yüzey kumulları + dok platformları (düşük katlar, ön plan çerçeve)
+      const groundVis = U.clamp(U.map(floor, 8, 20, 1, 0), 0, 1);
+      if (groundVis > 0) this._surface(ctx, W, H, camScroll, groundVis);
+    }
+
+    _planet(ctx, W, H, camScroll) {
+      const p = this.planet;
+      const cx = p.x * W, cy = p.y * H - camScroll * 0.00006 * H;
+      ctx.save();
+      // halka (arka)
+      ctx.save();
+      ctx.translate(cx, cy); ctx.rotate(-0.35); ctx.scale(1, 0.3);
+      ctx.strokeStyle = U.rgba('#e8d0a0', 0.55); ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.arc(0, 0, p.r * 1.75, Math.PI, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      // gövde
+      const pg = ctx.createLinearGradient(cx, cy - p.r, cx, cy + p.r);
+      pg.addColorStop(0, '#e6c184'); pg.addColorStop(0.5, '#c79a5e'); pg.addColorStop(1, '#9c6f3e');
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(cx, cy, p.r, 0, Math.PI * 2); ctx.fill();
+      // bantlar
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, p.r, 0, Math.PI * 2); ctx.clip();
+      ctx.strokeStyle = 'rgba(120,80,40,0.35)'; ctx.lineWidth = 5;
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath(); ctx.ellipse(cx, cy + i * 14, p.r, 6, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      // gölge terminatörü
+      const sh = ctx.createLinearGradient(cx - p.r, 0, cx + p.r, 0);
+      sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(10,6,20,0.45)');
+      ctx.fillStyle = sh; ctx.fillRect(cx - p.r, cy - p.r, p.r * 2, p.r * 2);
+      ctx.restore();
+      // halka (ön)
+      ctx.save();
+      ctx.translate(cx, cy); ctx.rotate(-0.35); ctx.scale(1, 0.3);
+      ctx.strokeStyle = U.rgba('#f0dcb0', 0.75); ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.arc(0, 0, p.r * 1.75, 0, Math.PI); ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    _station(ctx, cx, cy, s, kind) {
+      ctx.save();
+      ctx.translate(cx, cy); ctx.scale(s, s);
+      const body = '#3f4e68', edge = '#5a6b86', win = MAT.cyan;
+      ctx.lineJoin = 'round';
+      if (kind === 'saucer') {
+        // kule + saucer
+        ctx.fillStyle = body;
+        U.roundRect(ctx, -8, -10, 16, 90, 4); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, -14, 48, 16, 0, 0, Math.PI * 2); ctx.fillStyle = body; ctx.fill();
+        ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, -20, 26, 9, 0, 0, Math.PI * 2); ctx.fillStyle = edge; ctx.fill();
+        // pencereler
+        ctx.fillStyle = win;
+        for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(i * 16, -14, 2, 0, Math.PI * 2); ctx.fill(); }
+        // anten
+        ctx.strokeStyle = edge; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, -46); ctx.stroke();
+        ctx.fillStyle = PAL.red; ctx.beginPath(); ctx.arc(0, -47, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (kind === 'tower') {
+        ctx.fillStyle = body; U.roundRect(ctx, -10, -30, 20, 110, 5); ctx.fill();
+        ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = win;
+        for (let i = 0; i < 5; i++) { U.roundRect(ctx, -5, -22 + i * 18, 10, 6, 1.5); ctx.fill(); }
+        ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, -50); ctx.strokeStyle = edge; ctx.stroke();
+      } else { // ship
+        ctx.fillStyle = body;
+        U.roundRect(ctx, -46, -12, 92, 24, 12); ctx.fill();
+        ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = win;
+        for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.arc(i * 12, 0, 2, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = MAT.magenta; U.roundRect(ctx, 30, -3, 14, 6, 3); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _surface(ctx, W, H, camScroll, vis) {
+      ctx.save();
+      ctx.globalAlpha = vis;
+      const baseY = H * 0.86 + camScroll * 0.28;
+      // uzak kumul
+      ctx.fillStyle = U.mix('#4a3f5e', '#2a2440', 0.3);
+      ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, baseY);
+      for (let x = 0; x <= W; x += 40) ctx.lineTo(x, baseY - 22 * Math.sin(x * 0.016) - 12 * Math.sin(x * 0.05));
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+      // yakın zemin
+      ctx.fillStyle = U.mix('#3a3350', '#1e1a30', 0.4);
+      const b2 = baseY + 26;
+      ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, b2);
+      for (let x = 0; x <= W; x += 30) ctx.lineTo(x, b2 - 10 * Math.sin(x * 0.03 + 2));
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
+      // yan dok platformları (ön plan çerçeve)
+      this._dock(ctx, 0, baseY - 4, 1, vis);
+      this._dock(ctx, W, baseY - 30, -1, vis);
+      ctx.restore();
+    }
+
+    _dock(ctx, edgeX, topY, dir, vis) {
+      ctx.save();
+      ctx.translate(edgeX, topY);
+      ctx.scale(dir, 1);
+      const c = '#2e3348', e = '#454f66', win = MAT.cyan;
+      ctx.fillStyle = c; ctx.strokeStyle = '#1a1622'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+      U.roundRect(ctx, -2, 0, 78, 240, 6); ctx.fill(); ctx.stroke();
+      // pencere/panel ışıkları
+      ctx.fillStyle = win;
+      for (let i = 0; i < 6; i++) { U.roundRect(ctx, 10, 16 + i * 34, 20, 5, 2); ctx.fill(); }
+      ctx.fillStyle = MAT.magenta;
+      for (let i = 0; i < 6; i++) { U.roundRect(ctx, 40, 16 + i * 34, 12, 5, 2); ctx.fill(); }
+      // yeşil kargo ikonu paneli (referanstaki gibi)
+      ctx.fillStyle = e; U.roundRect(ctx, 8, 6, 26, 20, 4); ctx.fill();
+      ctx.fillStyle = PAL.green; ctx.beginPath();
+      U.roundRect(ctx, 15, 10, 12, 12, 2); ctx.fill();
+      ctx.restore();
+    }
+
+    _blackhole(ctx, W, H, vis) {
+      ctx.save();
+      ctx.globalAlpha = vis;
+      const cx = W * 0.5, cy = H * 0.22;
+      for (let i = 6; i >= 0; i--) {
+        const rr = 28 + i * 16;
+        ctx.strokeStyle = U.rgba(i % 2 ? PAL.blue : MAT.magenta, 0.16);
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cx, cy, rr, this.bhPhase + i * 0.5, this.bhPhase + i * 0.5 + Math.PI * 1.4); ctx.stroke();
+      }
+      const bg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 32);
+      bg.addColorStop(0, '#000'); bg.addColorStop(0.82, '#000'); bg.addColorStop(1, 'rgba(18,9,43,0)');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  global.GS = global.GS || {};
+  global.GS.Background = Background;
+})(window);
+
+/* ===== game.js ===== */
+/* =========================================================================
+ * GALACTIC STACK: CHAOS CARGO
+ * game.js — çekirdek oyun motoru: durum makinesi, fizik, kesim, combo, juice
+ * ========================================================================= */
+(function (global) {
+  'use strict';
+  const U = global.GS.U;
+  const Cargo = global.GS.Cargo;
+  const PAL = Cargo.PAL;
+  const MAT_CYAN = Cargo.MAT.cyan;
+  const MAT_MAGENTA = Cargo.MAT.magenta;
+
+  // Sabit mantıksal çözünürlük (fizik bu koordinatlarda çalışır)
+  const W = 480, H = 800;
+  const BLOCK_H = 46;           // karakterli yaşam modülleri için daha yüksek
+  const BASE_W = 132;
+  const MIN_W = 10;             // bu genişliğin altına düşülemez
+  const PERFECT_EPS = 5;        // mükemmel hizalama toleransı (px)
+  // Perfect adalet koruması: merkezden geçerken yatay hız (px/s) bununla sınırlanır.
+  // Kare-başı adım ≈ MAX_CENTER_SPEED/60 ≈ 9.3px < perfect bandı (2·EPS=10px) → yüksek
+  // katta bile perfect fiziksel olarak yakalanabilir kalır (P1). Yalnız ~kat 37+ etkilenir.
+  const MAX_CENTER_SPEED = 560;
+  const RAIL_Y = 62;
+  const HANG_TOP_Y = 168;       // salınan kutunun üst kenarı
+  const DESIRED_TOP_Y = 430;    // kule tepesinin hedef ekran Y'si
+  const REGEN_AT_COMBO = 3;     // kaç perfect'te genişleme/kalkan
+  const REGEN_AMOUNT = 16;      // her regen'de eklenen genişlik
+
+  const STATE = { MENU: 'menu', AIMING: 'aiming', DROPPING: 'dropping', OVER: 'over' };
+
+  class Game {
+    constructor(audio, particles) {
+      this.audio = audio;
+      this.particles = particles;
+      this.W = W; this.H = H;
+      this.best = parseInt(localStorage.getItem('gs_best') || '0', 10) || 0;
+      this.onScore = null; this.onOver = null; this.onState = null; this.onBanner = null;
+      this.reset(true);
+    }
+
+    _resolveSeed() {
+      if (this.fixedSeed != null) return (this.fixedSeed >>> 0);
+      try {
+        const q = new URLSearchParams(global.location ? global.location.search : '');
+        const s = q.get('seed');
+        if (s != null && s !== '') {
+          const n = parseInt(s, 10);
+          if (!isNaN(n)) return (n >>> 0);
+        }
+      } catch (e) { /* location yoksa sorun değil */ }
+      return (Date.now() & 0xffffffff) >>> 0;
+    }
+
+    reset(toMenu) {
+      // Injectable seed: (1) this.fixedSeed, (2) URL ?seed=, (3) wall clock.
+      // A fixed seed makes the whole run (cargo type, swing, wind, meteors) reproducible
+      // → daily seed / replay / leaderboard verification. (crane-swing Open Q #1)
+      const seed = this._resolveSeed();
+      this.seed = seed;
+      // GAMEPLAY rng: only game-deterministic draws (type, phase, wind, meteor, cosmetics).
+      this.rng = U.makeRng(seed);
+      // FX rng: cosmetics/juice only (screen shake, debris) — every PER-FRAME draw comes from
+      // here so the gameplay rng stream is not coupled to frame count / FPS. (crane-swing Open Q #2)
+      this.fxRng = U.makeRng((seed ^ 0x1b56c4e9) >>> 0);
+      this.bg = new global.GS.Background(U.makeRng(seed ^ 0x9e3779b1));
+      this.particles.clear();
+
+      this.blocks = [{ x: W / 2, w: BASE_W, type: Cargo.TYPES.metal, cut: 0, born: 0, cosmetic: this._makeCosmetic(Cargo.TYPES.metal) }];
+      this.floor = 0;
+      this.score = 0;
+      this.credits = parseInt(localStorage.getItem('gs_credits') || '0', 10) || 0;
+      this.runCredits = 0;
+      this.combo = 0;
+      this.bestCombo = 0;
+      this.perfects = 0;
+      this.lives = 3;
+      this.shield = false;
+      this.camIndex = 0;
+
+      // features
+      this.continues = 1;                 // one free continue per run (revive)
+      this._lastZone = this.bg.zoneName(0);
+      this.nextWidthBonus = 0;            // clutch reward widens the next module
+      this.floaters = [];                 // rising "+N cr" / label popups
+
+      // juice
+      this.shake = 0; this.shakeX = 0; this.shakeY = 0;
+      this.flash = 0; this.flashColor = '#ffffff';
+      this.hitStop = 0;                   // brief freeze on impact for weight
+      this.t = 0;
+
+      // sway / stabilize
+      this.stabilizeTimer = 0;
+      this.swayX = 0;
+
+      // çevre
+      this.wind = 0; this.windTarget = 0; this.windTimer = 3;
+      this.meteors = [];
+      this.meteorTimer = 6;
+      this.jolt = 0; this.joltV = 0;
+
+      // combo popup
+      this.popup = null;
+
+      this.state = toMenu ? STATE.MENU : STATE.AIMING;
+      if (!toMenu) this._spawnActive();
+      this._setState(this.state);
+    }
+
+    start() {
+      // normal (random-seed) run
+      this.dailyMode = false;
+      this.fixedSeed = null;
+      this.reset(false);
+    }
+
+    startDaily() {
+      // Daily Challenge: one fixed tower per calendar day (uses the seeded RNG).
+      const d = new Date();
+      this.dailyMode = true;
+      this.fixedSeed = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+      this.reset(false);
+    }
+
+    // Revive at the exact height you fell (one free continue per run).
+    continueRun() {
+      if (this.state !== STATE.OVER || this.continues <= 0) return false;
+      this.continues--;
+      this.lives = Math.max(this.lives, 1);
+      this.shield = true;                 // safety shield on return
+      this.combo = 0;
+      this.stabilizeTower(1.6);           // brief grace: tower steadied
+      this.flash = 0.4; this.flashColor = PAL.blue;
+      this._spawnActive();
+      this._setState(STATE.AIMING);
+      if (this.onScore) this.onScore(this);
+      return true;
+    }
+
+    _setState(s) { this.state = s; if (this.onState) this.onState(s); }
+
+    // --- yardımcı ekran koordinatı ---------------------------------------
+    screenYtop(i) { return DESIRED_TOP_Y + (this.camIndex - i) * BLOCK_H; }
+
+    // zorluk eğrisi
+    _amplitude() { return U.clamp(U.map(this.floor, 0, 45, W * 0.14, W * 0.44), W * 0.14, W * 0.46); }
+    _swingSpeed(type) {
+      let s = U.clamp(U.map(this.floor, 0, 45, 1.5, 3.3), 1.5, 3.6);
+      if (type && type.id === 'liquid') s *= 1.25;
+      return s;
+    }
+
+    _makeCosmetic(type) {
+      const L = 'ABCDEFGHJKLMNPRSTXYZ';
+      const rng = this.rng || Math.random;
+      const code = U.pick(rng, L.split('')) + U.pick(rng, L.split('')) + '-' +
+        (10 + Math.floor(rng() * 89));
+      const kinds = ['alien', 'robot', 'astro'];
+      // canlı kargoda uzaylı ağırlıklı
+      const charKind = type && type.id === 'living'
+        ? (rng() < 0.7 ? 'alien' : U.pick(rng, kinds))
+        : U.pick(rng, kinds);
+      return {
+        code,
+        charKind,
+        windowKind: U.pick(rng, kinds),
+        charSide: rng() < 0.5 ? 1 : 0,
+        hasBalcony: rng() < 0.72,
+        phase: rng() * Math.PI * 2,
+        streak: Math.floor(rng() * 100),
+        // gövde ton çeşitliliği (referanstaki tan/gri/mavi/mor karışımı)
+        bodyTint: U.pick(rng, ['#8f99a8', '#9c8f7a', '#7c8a9c', '#8a8498', '#94867a']),
+      };
+    }
+
+    _spawnActive() {
+      const top = this.blocks[this.blocks.length - 1];
+      const type = Cargo.pickType(this.rng, this.floor + 1);
+      // clutch reward: the next module is slightly wider (forgiveness)
+      const w = Math.min(BASE_W, top.w + (this.nextWidthBonus || 0));
+      this.nextWidthBonus = 0;
+      this.active = {
+        w,
+        type,
+        phase: this.rng() * Math.PI * 2,
+        x: W / 2,
+        y: HANG_TOP_Y,
+        vy: 0,
+        cosmetic: this._makeCosmetic(type),
+      };
+      this.jolt = 0; this.joltV = 0;
+    }
+
+    // --- girdi -----------------------------------------------------------
+    onTap() {
+      this.audio.resume();
+      if (this.state === STATE.MENU || this.state === STATE.OVER) { this.start(); return; }
+      if (this.state !== STATE.AIMING) return;
+      // bırak
+      this.active.vy = 4;
+      this._setState(STATE.DROPPING);
+    }
+
+    // --- kule stabilizasyonu (anti-graviti kargo) ------------------------
+    stabilizeTower(sec) { this.stabilizeTimer = Math.max(this.stabilizeTimer, sec); }
+
+    // --- main update -----------------------------------------------------
+    update(dt) {
+      dt = Math.min(dt, 1 / 30); // spiral-of-death guard
+      this.t += dt;
+      this._updateFloaters(dt);
+      // hit-stop: brief freeze on impact for weight (background still drifts)
+      if (this.hitStop > 0) { this.hitStop -= dt; this.bg.update(dt); return; }
+      this.bg.update(dt);
+      this.particles.update(dt);
+
+      // smooth camera follow
+      this.camIndex = U.approach(this.camIndex, this.blocks.length - 1, dt, 6);
+
+      // juice damping
+      this.shake = U.approach(this.shake, 0, dt, 6);
+      const sm = this.shake;
+      this.shakeX = (this.fxRng() * 2 - 1) * sm;
+      this.shakeY = (this.fxRng() * 2 - 1) * sm;
+      this.flash = U.approach(this.flash, 0, dt, 8);
+      if (this.stabilizeTimer > 0) this.stabilizeTimer -= dt;
+      if (this.popup) { this.popup.life -= dt; if (this.popup.life <= 0) this.popup = null; }
+
+      // kule sallanması (canlı kule) — stabilize'de donar
+      const instab = U.clamp(
+        U.map(this.floor, 0, 60, 0.1, 1) * 0.6 +
+        (1 - this.blocks[this.blocks.length - 1].w / BASE_W) * 0.5, 0, 1.2);
+      const swaySpd = 1.1 + this.floor * 0.01;
+      let targetSway = Math.sin(this.t * swaySpd) * instab * 10;
+      if (this.stabilizeTimer > 0) targetSway = 0;
+      this.swayX = U.approach(this.swayX, targetSway, dt, this.stabilizeTimer > 0 ? 8 : 3);
+
+      // rüzgar
+      if (this.floor >= 8) {
+        this.windTimer -= dt;
+        if (this.windTimer <= 0) {
+          this.windTimer = U.range(this.rng, 2.5, 5);
+          this.windTarget = U.range(this.rng, -1, 1) * U.map(this.floor, 8, 60, 0.4, 1.4);
+        }
+        this.wind = U.approach(this.wind, this.windTarget, dt, 1.2);
+      }
+
+      // meteorlar
+      this._updateMeteors(dt);
+
+      if (this.state === STATE.AIMING) this._updateAiming(dt);
+      else if (this.state === STATE.DROPPING) this._updateDropping(dt);
+    }
+
+    _updateAiming(dt) {
+      const a = this.active;
+
+      // Efektif amplitüdü, modül grafiği ekran kenarını taşmayacak şekilde sınırla.
+      // Bütçe: yarı-genişlik + tür sway'i (~14) + jolt payı (~8) + kenar boşluğu.
+      // (crane-swing Open Q #4) — kesim mantığı hâlâ merkez a.x kullanır, oynanış değişmez.
+      const maxAmp = W / 2 - a.w / 2 - 24;
+      const amp = Math.min(this._amplitude(), Math.max(20, maxAmp));
+
+      // Perfect adalet koruması: merkez-hızını (amp·açısal_hız) sınırla → yüksek katta
+      // kutu perfect bandını tek karede atlamaz, perfect yakalanabilir kalır (P1).
+      const rawSpeed = this._swingSpeed(a.type);
+      const speed = Math.min(rawSpeed, MAX_CENTER_SPEED / amp);
+      a.phase += speed * dt;
+
+      // jolt yayı (meteor darbesi geri yaylanır)
+      const k = 60, c = 6;
+      const acc = -k * this.jolt - c * this.joltV;
+      this.joltV += acc * dt; this.jolt += this.joltV * dt;
+
+      const swing = amp * Math.sin(a.phase);
+      const typeSway = a.type.swayFn ? a.type.swayFn(a.phase) : 0;
+      a.x = W / 2 + swing + typeSway + this.jolt;
+    }
+
+    _updateDropping(dt) {
+      const a = this.active;
+      a.vy += 46 * dt;           // yerçekimi
+      a.y += a.vy * BLOCK_H * dt;
+      // uzay rüzgarı düşerken yatay sapma verir
+      a.x += this.wind * 26 * dt;
+
+      const targetTop = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
+      if (a.y >= targetTop) {
+        a.y = targetTop;
+        this._resolvePlacement();
+      }
+    }
+
+    // --- yerleşim & kesim çözümü -----------------------------------------
+    _resolvePlacement() {
+      const a = this.active;
+      const below = this.blocks[this.blocks.length - 1];
+      const aLeft = a.x - a.w / 2, aRight = a.x + a.w / 2;
+      const bLeft = below.x - below.w / 2, bRight = below.x + below.w / 2;
+      const nl = Math.max(aLeft, bLeft), nr = Math.min(aRight, bRight);
+      const overlap = nr - nl;
+      const offset = a.x - below.x;
+
+      // tam ıskalama → kule tamamlanamaz
+      if (overlap <= 0) {
+        if (this.shield) { // kalkan tam ıskayı kurtarır: alt kutuya hizala
+          this._consumeShield(below);
+          this._commit(below.x, below.w, a.type, false);
+          return;
+        }
+        this._tumbleAndOver(a);
+        return;
+      }
+
+      const isPerfect = Math.abs(offset) <= PERFECT_EPS;
+
+      // kırılgan kargo: mükemmel değilse patlar
+      if (a.type.risk === 'fragile' && !isPerfect) {
+        if (this.shield) {
+          this._consumeShield(below);
+          this._commit((nl + nr) / 2, overlap, a.type, false);
+          return;
+        }
+        this._explodeFragile(a);
+        return;
+      }
+
+      if (isPerfect) {
+        this._perfectPlace(below, a);
+      } else {
+        this._cutPlace(a, below, nl, nr, overlap, aLeft, aRight, bLeft, bRight);
+      }
+    }
+
+    _perfectPlace(below, a) {
+      this.combo++;
+      this.perfects++;
+      this.bestCombo = Math.max(this.bestCombo, this.combo);
+      this.audio.perfect(this.combo);
+      this._haptic(15);
+      const cx = below.x;
+      const topY = this.screenYtop(this.blocks.length - 1) - BLOCK_H + BLOCK_H / 2;
+      this.particles.perfect(cx, topY, PAL.gold);
+      this.flash = 0.5; this.flashColor = PAL.gold;
+      this.shake = Math.max(this.shake, 3);
+      this._popup(this.combo >= 2 ? `PERFECT ×${this.combo}` : 'PERFECT', PAL.gold);
+
+      let w = below.w;
+      // combo ödülü: genişleme + kalkan
+      if (this.combo > 0 && this.combo % REGEN_AT_COMBO === 0) {
+        w = Math.min(BASE_W, below.w + REGEN_AMOUNT);
+        this.shield = true;
+        this.audio.shield();
+        this.particles.perfect(cx, topY, PAL.blue);
+        this._popup('SHIELD + EXPAND!', PAL.blue);
+      }
+      this._commit(cx, w, a.type, true);
+    }
+
+    _cutPlace(a, below, nl, nr, overlap, aLeft, aRight, bLeft, bRight) {
+      // kalkan varsa kesimi emer (genişlik korunur)
+      if (this.shield) {
+        this._consumeShield(below);
+        this._commit((nl + nr) / 2, Math.min(a.w, below.w), a.type, false);
+        return;
+      }
+      this.combo = 0;
+      this.audio.slice();
+      this._haptic(30);
+      const cx = (nl + nr) / 2;
+      const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
+
+      // kesilen parça(lar)ı düşen debris olarak fırlat
+      if (aLeft < bLeft) this._spawnDebris(aLeft, nl, topScreen, a.type, -1);
+      if (aRight > bRight) this._spawnDebris(nr, aRight, topScreen, a.type, 1);
+
+      const sliceX = aLeft < bLeft ? nl : nr;
+      this.particles.slice(sliceX, topScreen + BLOCK_H / 2, PAL.red);
+      this.flash = 0.25; this.flashColor = PAL.red;
+      this.shake = Math.max(this.shake, 5);
+
+      // near-miss "clutch": razor-thin overlap → reward + widen next module
+      const clutch = overlap < 20;
+      this._commit(cx, overlap, a.type, false);
+
+      if (clutch) {
+        this._popup('CLUTCH!', PAL.gold);
+        this.nextWidthBonus = 12;
+        this.audio.shield();
+        this.flash = Math.max(this.flash, 0.3); this.flashColor = PAL.gold;
+      }
+    }
+
+    _consumeShield(below) {
+      this.shield = false;
+      this.audio.shield();
+      this._popup('SHIELD USED', PAL.blue);
+      const topY = this.screenYtop(this.blocks.length - 1) - BLOCK_H + BLOCK_H / 2;
+      this.particles.perfect(below.x, topY, PAL.blue);
+      this.flash = 0.3; this.flashColor = PAL.blue;
+      this.combo = 0;
+    }
+
+    _commit(cx, w, type, perfect) {
+      w = Math.max(MIN_W, w);
+      const cos = this.active ? this.active.cosmetic : this._makeCosmetic(type);
+      const topScreenY = this.screenYtop(this.blocks.length) - BLOCK_H + BLOCK_H / 2;
+      this.blocks.push({ x: cx, w, type, cut: 0, born: this.t, panic: 0, cosmetic: cos });
+      this.floor++;
+      this.score = this.floor;
+      // credit economy: +5 per floor, +10×combo on perfect
+      const earn = 5 + (perfect ? 10 * Math.max(1, this.combo) : 0);
+      this.runCredits += earn;
+      this.credits += earn;
+      localStorage.setItem('gs_credits', String(this.credits));
+      this._floater('+' + earn, cx, topScreenY, perfect ? PAL.gold : PAL.cyan);
+      // hit-stop + landing haptic for weight
+      this.hitStop = 0.045;
+      if (!perfect) { this.audio.place(); this._haptic(12); }
+      if (type.onPlace) type.onPlace(this);
+      if (this.floor > this.best) { this.best = this.floor; localStorage.setItem('gs_best', String(this.best)); }
+      // milestone + zone-entry banners
+      if (this.floor % 10 === 0 && this.onBanner) this.onBanner('FLOOR ' + this.floor, 'Keep climbing');
+      const zone = this.bg.zoneName(this.floor);
+      if (zone !== this._lastZone) {
+        this._lastZone = zone;
+        if (this.onBanner) this.onBanner('ENTERING', zone);
+        this.credits += 25; this.runCredits += 25;
+        this._floater('+25 zone', cx, topScreenY - 22, PAL.magenta);
+      }
+      if (this.onScore) this.onScore(this);
+      // next module
+      this._spawnActive();
+      this._setState(STATE.AIMING);
+    }
+
+    _spawnDebris(l, r, topScreen, type, dir) {
+      const w = r - l;
+      if (w <= 0.5) return;
+      const rnd = this.fxRng; // kozmetik → fx kanalı (gameplay rng'yi kirletme)
+      // debris'i basit parçacık kümesi olarak ele al (düşer)
+      this.particles.spawn({
+        x: (l + r) / 2, y: topScreen + BLOCK_H / 2,
+        vx: dir * (1 + rnd() * 2), vy: -1,
+        life: 1.4, maxLife: 1.4, size: Math.max(6, w * 0.5),
+        color: type.color, gravity: 0.5, drag: 0.99, shape: 'rect', glow: true,
+      });
+      for (let i = 0; i < 5; i++) {
+        this.particles.spawn({
+          x: (l + r) / 2, y: topScreen + BLOCK_H / 2,
+          vx: dir * (1 + rnd() * 2), vy: -rnd() * 2,
+          life: 1 + rnd(), maxLife: 2, size: 2 + rnd() * 3,
+          color: type.color, gravity: 0.4, drag: 0.98, shape: 'rect',
+        });
+      }
+    }
+
+    _explodeFragile(a) {
+      this.audio.boom();
+      this._haptic(80);
+      const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H + BLOCK_H / 2;
+      this.particles.explosion(a.x, topScreen);
+      this.flash = 0.7; this.flashColor = PAL.red;
+      this.shake = Math.max(this.shake, 14);
+      this.lives--;
+      this._popup('BOOM! -1 LIFE', PAL.red);
+      if (this.lives <= 0) { this._gameOver(); return; }
+      // canlıysa aynı katı yeni kutuyla tekrar dener
+      this._spawnActive();
+      this._setState(STATE.AIMING);
+      if (this.onScore) this.onScore(this);
+    }
+
+    _tumbleAndOver(a) {
+      this.audio.miss();
+      this._haptic(60);
+      // kutuyu düşen debris olarak göster
+      const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
+      this.particles.spawn({
+        x: a.x, y: topScreen + BLOCK_H / 2,
+        vx: U.sign(a.x - W / 2) * 2 + this.wind, vy: -2,
+        life: 2.5, maxLife: 2.5, size: a.w * 0.5, color: a.type.color,
+        gravity: 0.5, drag: 0.995, shape: 'rect', vr: (this.fxRng() - 0.5) * 0.3, rot: 0,
+      });
+      this.shake = Math.max(this.shake, 8);
+      this._gameOver();
+    }
+
+    _gameOver() {
+      this._setState(STATE.OVER);
+      if (this.onOver) this.onOver(this);
+    }
+
+    _popup(text, color) { this.popup = { text, color, life: 1.1, born: this.t }; }
+
+    _floater(text, x, y, color) {
+      this.floaters.push({ text, x, y, vy: -34, life: 1.0, color });
+      if (this.floaters.length > 24) this.floaters.shift();
+    }
+    _updateFloaters(dt) {
+      for (let i = this.floaters.length - 1; i >= 0; i--) {
+        const f = this.floaters[i];
+        f.y += f.vy * dt; f.vy *= Math.pow(0.9, dt * 60); f.life -= dt * 1.1;
+        if (f.life <= 0) this.floaters.splice(i, 1);
+      }
+    }
+    _haptic(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
+
+    // --- meteorlar -------------------------------------------------------
+    _updateMeteors(dt) {
+      if (this.floor >= 14) {
+        this.meteorTimer -= dt;
+        if (this.meteorTimer <= 0) {
+          this.meteorTimer = U.range(this.rng, 3, 6.5);
+          const fromLeft = this.rng() > 0.5;
+          this.meteors.push({
+            x: fromLeft ? -30 : W + 30,
+            y: U.range(this.rng, HANG_TOP_Y - 40, HANG_TOP_Y + 60),
+            vx: (fromLeft ? 1 : -1) * U.range(this.rng, 220, 340),
+            vy: U.range(this.rng, -20, 40),
+            r: U.range(this.rng, 6, 12),
+            hit: false,
+          });
+        }
+      }
+      for (let i = this.meteors.length - 1; i >= 0; i--) {
+        const m = this.meteors[i];
+        m.x += m.vx * dt; m.y += m.vy * dt;
+        // salınan kutuya çarpma
+        if (!m.hit && this.state === STATE.AIMING && this.active) {
+          const a = this.active;
+          if (Math.abs(m.x - a.x) < a.w / 2 + m.r && Math.abs(m.y - (a.y + BLOCK_H / 2)) < BLOCK_H) {
+            m.hit = true;
+            this.joltV += U.sign(m.vx) * 40; // ani salınım darbesi
+            this.shake = Math.max(this.shake, 6);
+            this.particles.slice(m.x, m.y, PAL.gold);
+            this._haptic(20);
+          }
+        }
+        if (m.x < -60 || m.x > W + 60 || m.y > H + 60) this.meteors.splice(i, 1);
+      }
+    }
+
+    // =====================================================================
+    // DRAWING
+    // =====================================================================
+    draw(ctx) {
+      ctx.clearRect(0, 0, W, H);
+      const camScrollPx = this.camIndex * BLOCK_H;
+      this.bg.draw(ctx, W, H, this.floor, camScrollPx);
+
+      // tower + active module share a sway/shake translation
+      ctx.save();
+      ctx.translate(this.shakeX + this.swayX, this.shakeY);
+
+      this._drawBestLine(ctx);
+      this._drawTower(ctx);
+      if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawActive(ctx);
+      this.particles.draw(ctx);
+
+      ctx.restore();
+
+      // environment (outside the translation)
+      this._drawWind(ctx);
+      this._drawMeteors(ctx);
+
+      // flash
+      if (this.flash > 0.01) {
+        ctx.fillStyle = U.rgba(this.flashColor, this.flash * 0.35);
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // crane (fixed at screen top)
+      if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawCrane(ctx);
+
+      // zone progress bar + floaters + combo popup
+      if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawZoneBar(ctx);
+      this._drawFloaters(ctx);
+      if (this.popup) this._drawPopup(ctx);
+    }
+
+    _drawBestLine(ctx) {
+      if (this.best <= this.floor || this.best <= 0) return;
+      const by = this.screenYtop(this.best);
+      if (by < 40 || by > H - 20) return;
+      ctx.save();
+      ctx.setLineDash([10, 8]);
+      ctx.strokeStyle = U.rgba(PAL.gold, 0.6 + 0.25 * Math.sin(this.t * 4));
+      ctx.lineWidth = 2; ctx.shadowColor = PAL.gold; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(W, by); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = PAL.gold; ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.fillText('BEST ' + this.best, W - 10, by - 3);
+      ctx.restore();
+    }
+
+    _drawZoneBar(ctx) {
+      // vertical progress toward the next architecture tier (home→apt→pod)
+      let start = 0, end = 15, next = 'Orbit';
+      if (this.floor >= 40) { return; } // top tier: no next
+      else if (this.floor >= 15) { start = 15; end = 40; next = 'Deep Space'; }
+      else { start = 0; end = 15; next = 'Orbit'; }
+      const p = U.clamp(U.inv(start, end, this.floor), 0, 1);
+      const x = W - 12, y0 = 180, y1 = H - 150, h = y1 - y0;
+      ctx.save();
+      ctx.fillStyle = U.rgba('#0a1220', 0.5);
+      U.roundRect(ctx, x - 3, y0, 6, h, 3); ctx.fill();
+      ctx.fillStyle = U.rgba(PAL.cyan, 0.85); ctx.shadowColor = PAL.cyan; ctx.shadowBlur = 8;
+      U.roundRect(ctx, x - 3, y1 - h * p, 6, h * p, 3); ctx.fill();
+      ctx.restore();
+    }
+
+    _drawFloaters(ctx) {
+      ctx.save();
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const f of this.floaters) {
+        ctx.globalAlpha = U.clamp(f.life * 1.4, 0, 1);
+        const y = f.y + this.shakeY;
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+        ctx.strokeText(f.text, f.x + this.shakeX + this.swayX, y);
+        ctx.fillStyle = f.color; ctx.shadowColor = f.color; ctx.shadowBlur = 10;
+        ctx.fillText(f.text, f.x + this.shakeX + this.swayX, y);
+      }
+      ctx.restore();
+    }
+
+    _drawTower(ctx) {
+      const n = this.blocks.length;
+      // sadece görünür blokları çiz
+      for (let i = 0; i < n; i++) {
+        const b = this.blocks[i];
+        const yTop = this.screenYtop(i);
+        if (yTop > H + 60) continue;
+        if (yTop + BLOCK_H < -60) break;
+        const isTop = i === n - 1;
+        // living-tower panic: bigger sway → balcony residents panic
+        const panic = U.clamp(Math.abs(this.swayX) / 6, 0, 1);
+        // squash & stretch on a freshly placed floor (~0.24s)
+        const age = this.t - (b.born || 0);
+        let sx = 1, sy = 1;
+        if (age < 0.24) {
+          const e = U.easeOutBack(U.clamp(age / 0.24, 0, 1));
+          sx = U.lerp(1.14, 1, e); sy = U.lerp(0.82, 1, e);
+        }
+        const drawBlock = () => Cargo.drawCargo(ctx, b.x - b.w / 2, yTop, b.w, BLOCK_H, b.type, {
+          mode: 'habitat', zoneStyle: Cargo.styleForFloor(i), cosmetic: b.cosmetic, panic, t: this.t,
+        });
+        if (sx !== 1 || sy !== 1) {
+          ctx.save();
+          ctx.translate(b.x, yTop + BLOCK_H);   // pivot at bottom center
+          ctx.scale(sx, sy);
+          ctx.translate(-b.x, -(yTop + BLOCK_H));
+          drawBlock();
+          ctx.restore();
+        } else drawBlock();
+        // tepe bloğun kalkan aurası
+        if (isTop && this.shield) {
+          const cx = b.x, cy = yTop + BLOCK_H / 2;
+          ctx.save();
+          ctx.globalAlpha = 0.6 + 0.3 * Math.sin(this.t * 6);
+          ctx.strokeStyle = PAL.blue; ctx.lineWidth = 2.5;
+          ctx.shadowColor = PAL.blue; ctx.shadowBlur = 16;
+          U.roundRect(ctx, b.x - b.w / 2 - 6, yTop - 6, b.w + 12, BLOCK_H + 12, 10);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      // taban zemin çizgisi
+      const groundY = this.screenYtop(0) + BLOCK_H;
+      if (groundY < H + 40 && this.floor < 8) {
+        ctx.strokeStyle = U.rgba(PAL.blue, 0.25);
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
+      }
+    }
+
+    _drawActive(ctx) {
+      const a = this.active;
+      const x = a.x - a.w / 2;
+      // yer gölgesi (hedef hizalama yardımcısı)
+      const below = this.blocks[this.blocks.length - 1];
+      const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
+      const off = Math.abs(a.x - below.x);
+      const good = off <= PERFECT_EPS;
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = good ? U.rgba(PAL.gold, 0.9) : U.rgba(PAL.white, 0.25);
+      ctx.lineWidth = good ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y + BLOCK_H);
+      ctx.lineTo(a.x, topScreen + BLOCK_H);
+      ctx.stroke();
+      ctx.restore();
+
+      Cargo.drawCargo(ctx, x, a.y, a.w, BLOCK_H, a.type, { mode: 'delivery', zoneStyle: Cargo.styleForFloor(this.floor + 1), cosmetic: a.cosmetic, glow: true, t: this.t });
+    }
+
+    _drawCrane(ctx) {
+      const a = this.active;
+      const cx = a.x + this.shakeX + this.swayX; // pençe kutuyla birlikte hareket eder
+      const OUT = '#1a1622';
+
+      ctx.save();
+      // --- üst mekanik gövde (ekran üstüne sabit gantry) ---
+      ctx.fillStyle = '#2e3348'; ctx.strokeStyle = OUT; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+      U.roundRect(ctx, cx - 34, -26, 68, 34, 8); ctx.fill(); ctx.stroke();
+      // gövde ışık şeritleri
+      ctx.fillStyle = PAL.blue;
+      U.roundRect(ctx, cx - 24, -4, 48, 4, 2); ctx.fill();
+      ctx.fillStyle = MAT_MAGENTA;
+      U.roundRect(ctx, cx - 12, -18, 24, 3, 1.5); ctx.fill();
+
+      // kablo
+      ctx.strokeStyle = OUT; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(cx, 8); ctx.lineTo(cx, RAIL_Y - 6); ctx.stroke();
+
+      // --- robotik pençe (mafsallı 3 parmak) ---
+      const clawY = RAIL_Y - 2;
+      // pençe tabanı
+      ctx.fillStyle = '#454f66'; ctx.strokeStyle = OUT; ctx.lineWidth = 2.4;
+      U.roundRect(ctx, cx - 16, clawY - 8, 32, 14, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = PAL.blue;
+      ctx.beginPath(); ctx.arc(cx, clawY - 1, 3, 0, Math.PI * 2); ctx.fill();
+      // parmaklar (kutuyu kavrar)
+      const grip = this.state === STATE.AIMING ? 1 : 0.4;
+      ctx.strokeStyle = OUT; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      const finger = (dx) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + dx * 4, clawY + 4);
+        ctx.lineTo(cx + dx * 14, clawY + 12);
+        ctx.lineTo(cx + dx * 10 * grip, clawY + 22);
+        ctx.strokeStyle = '#5a6b86'; ctx.lineWidth = 5; ctx.stroke();
+        ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+      };
+      finger(-1); finger(1);
+      // orta parmak
+      ctx.strokeStyle = '#5a6b86'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(cx, clawY + 5); ctx.lineTo(cx, clawY + 20 * grip); ctx.stroke();
+      ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+
+      // --- tractor beam ışın konisi (salınırken) ---
+      if (this.state === STATE.AIMING) {
+        const topY = clawY + 12, botY = a.y - 2;
+        const beam = ctx.createLinearGradient(0, topY, 0, botY);
+        beam.addColorStop(0, U.rgba(MAT_CYAN, 0.55));
+        beam.addColorStop(1, U.rgba(MAT_CYAN, 0.08));
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, topY); ctx.lineTo(cx + 6, topY);
+        ctx.lineTo(cx + a.w * 0.42, botY); ctx.lineTo(cx - a.w * 0.42, botY);
+        ctx.closePath(); ctx.fill();
+        // enerji halkaları
+        ctx.strokeStyle = U.rgba(MAT_CYAN, 0.5); ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const p = ((this.t * 0.9 + i / 3) % 1);
+          const yy = U.lerp(topY, botY, p);
+          const rw = U.lerp(8, a.w * 0.4, p);
+          ctx.globalAlpha = (1 - p) * 0.6;
+          ctx.beginPath(); ctx.ellipse(cx, yy, rw, 3, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+
+    _drawWind(ctx) {
+      if (Math.abs(this.wind) < 0.15) return;
+      ctx.save();
+      ctx.globalAlpha = U.clamp(Math.abs(this.wind) * 0.4, 0, 0.4);
+      ctx.strokeStyle = PAL.white; ctx.lineWidth = 1.5;
+      const dir = U.sign(this.wind);
+      for (let i = 0; i < 10; i++) {
+        const y = (i * 83 + (this.t * 120 * Math.abs(this.wind)) % 800) % H;
+        const len = 18 + Math.abs(this.wind) * 22;
+        ctx.beginPath();
+        ctx.moveTo((i * 57) % W, y);
+        ctx.lineTo((i * 57) % W + dir * len, y + 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawMeteors(ctx) {
+      ctx.save();
+      for (const m of this.meteors) {
+        // kuyruk
+        const tg = ctx.createLinearGradient(m.x, m.y, m.x - U.sign(m.vx) * 40, m.y);
+        tg.addColorStop(0, U.rgba(PAL.gold, 0.9));
+        tg.addColorStop(1, U.rgba(PAL.red, 0));
+        ctx.strokeStyle = tg; ctx.lineWidth = m.r;
+        ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - U.sign(m.vx) * 40, m.y - m.vy * 0.1); ctx.stroke();
+        ctx.fillStyle = U.mix(PAL.gold, '#ffffff', 0.3);
+        ctx.shadowColor = PAL.gold; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawPopup(ctx) {
+      const p = this.popup;
+      const k = 1 - p.life / 1.1;
+      const y = DESIRED_TOP_Y - 70 - k * 40;
+      const scale = U.easeOutBack(U.clamp(k * 3, 0, 1));
+      ctx.save();
+      ctx.globalAlpha = U.clamp(p.life * 1.6, 0, 1);
+      ctx.translate(W / 2, y);
+      ctx.scale(scale, scale);
+      ctx.font = 'bold 30px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.strokeText(p.text, 0, 0);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color; ctx.shadowBlur = 18;
+      ctx.fillText(p.text, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  Game.W = W; Game.H = H; Game.STATE = STATE;
+  global.GS = global.GS || {};
+  global.GS.Game = Game;
+})(window);
+
+/* ===== main.js ===== */
+/* =========================================================================
+ * GALACTIC STACK: CHAOS CARGO
+ * main.js — bootstrap, responsive canvas, input, game loop, UI bridge
+ * ========================================================================= */
+(function (global) {
+  'use strict';
+  const GS = global.GS;
+  const Game = GS.Game;
+  const W = Game.W, H = Game.H;
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  const audio = GS.Audio;
+  const particles = new GS.Particles();
+  const game = new Game(audio, particles);
+  GS.game = game; // debug / automation hook
+
+  // --- DOM references ---
+  const $ = (id) => document.getElementById(id);
+  const elScore = $('score'), elBest = $('best'), elCombo = $('combo');
+  const elLives = $('lives'), elZone = $('zone'), elCredits = $('credits'), elMeters = $('meters');
+  const menu = $('menu'), over = $('over'), pause = $('pause');
+  const overScore = $('overScore'), overBest = $('overBest');
+  const overPerfect = $('overPerfect'), overCombo = $('overCombo'), overMsg = $('overMsg');
+  const muteBtn = $('muteBtn'), pauseBtn = $('pauseBtn');
+  const banner = $('banner'), bMain = banner.querySelector('.b-main'), bSub = banner.querySelector('.b-sub');
+  const continueBtn = $('continueBtn'), continueCount = $('continueCount');
+
+  let paused = false;
+
+  // --- responsive scaling (letterbox, DPR) ---
+  let scale = 1, offX = 0, offY = 0, dpr = 1;
+  function resize() {
+    dpr = Math.min(global.devicePixelRatio || 1, 2.5);
+    const vw = global.innerWidth, vh = global.innerHeight;
+    scale = Math.min(vw / W, vh / H);
+    const cw = Math.round(W * scale), ch = Math.round(H * scale);
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+    canvas.width = Math.round(W * scale * dpr);
+    canvas.height = Math.round(H * scale * dpr);
+    offX = Math.round((vw - cw) / 2);
+    offY = Math.round((vh - ch) / 2);
+    canvas.style.left = offX + 'px';
+    canvas.style.top = offY + 'px';
+  }
+  global.addEventListener('resize', resize);
+  resize();
+
+  // --- input ---
+  function tap(e) {
+    if (e && e.target && e.target.closest && e.target.closest('.btn, .iconbtn, a')) return;
+    if (paused) return;
+    if (e) e.preventDefault();
+    audio.init();
+    game.onTap();
+  }
+  canvas.addEventListener('pointerdown', tap);
+  $('overlayTap').addEventListener('pointerdown', tap);
+  global.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'Enter') { e.preventDefault(); tap(); }
+    if (e.code === 'KeyM') toggleMute();
+    if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  });
+
+  // --- HUD sync ---
+  function syncHud() {
+    elScore.textContent = game.floor;
+    elBest.textContent = game.best;
+    elCredits.textContent = game.credits;
+    elMeters.textContent = game.floor * 3;
+    elCombo.textContent = game.combo > 1 ? '×' + game.combo : '';
+    elZone.textContent = (game.dailyMode ? '🗓 ' : '') + game.bg.zoneName(game.floor);
+    let hearts = '';
+    for (let i = 0; i < 3; i++) hearts += i < game.lives ? '♥' : '♡';
+    elLives.textContent = hearts;
+  }
+
+  game.onScore = syncHud;
+  game.onState = (s) => {
+    menu.classList.toggle('show', s === Game.STATE.MENU);
+    over.classList.toggle('show', s === Game.STATE.OVER);
+    document.body.classList.toggle('playing', s === Game.STATE.AIMING || s === Game.STATE.DROPPING);
+    if (s === Game.STATE.OVER) {
+      continueBtn.style.display = game.continues > 0 ? '' : 'none';
+      continueCount.textContent = game.continues;
+    }
+    if (s !== Game.STATE.MENU && s !== Game.STATE.OVER) syncHud();
+  };
+  game.onOver = (g) => {
+    overScore.textContent = g.floor;
+    overBest.textContent = g.best;
+    overPerfect.textContent = g.perfects;
+    overCombo.textContent = g.bestCombo;
+    const msgs = [
+      'Your cargo tumbled into the void!',
+      'The tower collapsed — the crew made it out (we think).',
+      'Gravity 1 — You 0.',
+      'So close to the stars... next time.',
+    ];
+    overMsg.textContent = msgs[(g.floor + g.perfects) % msgs.length];
+    if (g.floor >= g.best && g.floor > 0) overMsg.textContent = '🏆 NEW BEST! ' + overMsg.textContent;
+  };
+
+  // --- banner (milestones / zones) ---
+  let bannerTimer = 0;
+  game.onBanner = (main, sub) => {
+    bMain.textContent = main; bSub.textContent = sub || '';
+    banner.classList.add('show');
+    bannerTimer = 1.7;
+  };
+  function tickBanner(dt) {
+    if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) banner.classList.remove('show'); }
+  }
+
+  // --- mute ---
+  let muted = localStorage.getItem('gs_muted') === '1';
+  function applyMute() {
+    audio.setMuted(muted);
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    muteBtn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
+  }
+  function toggleMute() { muted = !muted; localStorage.setItem('gs_muted', muted ? '1' : '0'); applyMute(); }
+  muteBtn.addEventListener('click', (e) => { e.stopPropagation(); audio.init(); toggleMute(); });
+  applyMute();
+
+  // --- pause ---
+  function setPaused(p) {
+    paused = p;
+    pause.classList.toggle('show', p);
+    last = performance.now();
+  }
+  function togglePause() {
+    if (game.state !== Game.STATE.AIMING && game.state !== Game.STATE.DROPPING && !paused) return;
+    setPaused(!paused);
+  }
+  pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePause(); });
+  $('resumeBtn').addEventListener('click', (e) => { e.stopPropagation(); setPaused(false); });
+  $('restartBtn').addEventListener('click', (e) => { e.stopPropagation(); audio.ui(); setPaused(false); game.start(); syncHud(); });
+  $('homeBtn').addEventListener('click', (e) => { e.stopPropagation(); audio.ui(); setPaused(false); game.reset(true); });
+  $('overHome').addEventListener('click', (e) => { e.stopPropagation(); audio.ui(); game.reset(true); });
+
+  // --- start / daily / continue ---
+  document.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation(); audio.init(); audio.ui(); game.start(); syncHud();
+  }));
+  $('dailyBtn').addEventListener('click', (e) => { e.stopPropagation(); audio.init(); audio.ui(); game.startDaily(); syncHud(); });
+  continueBtn.addEventListener('click', (e) => { e.stopPropagation(); audio.init(); audio.ui(); game.continueRun(); syncHud(); });
+
+  // --- game loop ---
+  let last = performance.now();
+  function frame(now) {
+    const dt = (now - last) / 1000;
+    last = now;
+    if (!paused) { game.update(dt || 0.016); tickBanner(dt || 0.016); }
+
+    ctx.save();
+    ctx.scale(scale * dpr, scale * dpr);
+    game.draw(ctx);
+    ctx.restore();
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // emit initial state (callbacks are now wired) and build the HUD
+  game.onState(game.state);
+  syncHud();
+
+  // reset the frame clock on tab return (avoid a dt jump)
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+})(window);
+
+</script>
