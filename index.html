@@ -7,13 +7,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Galactic Stack: Chaos Cargo</title>
-  <meta name="description" content="Neon space-cargo stacking game — drop the swinging module at the perfect moment and build a tower from home to the stars." />
+  <meta name="description" content="A 3D neon space-cargo balance-stacking game — drop the module, keep the tower balanced, and climb from a cozy home to a black hole." />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <canvas id="game" width="480" height="800"></canvas>
-
-  <!-- Background tap layer (starts / drops when no overlay is open) -->
+  <div id="scene"></div>
+  <canvas id="bloom"></canvas>
   <div id="overlayTap"></div>
 
   <!-- Milestone / zone banner -->
@@ -41,9 +40,9 @@
       <button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸</button>
       <button class="iconbtn" id="muteBtn" aria-label="Mute">🔊</button>
     </div>
-    <div class="hud-bottom">
-      <div id="hint">Tap to drop</div>
-    </div>
+    <!-- Balance meter -->
+    <div id="balanceWrap"><div class="blabel">BALANCE</div><div id="balanceTrack"><div id="balanceSafe"></div><div id="balanceNeedle"></div></div></div>
+    <div class="hud-bottom"><div id="hint">Tap to drop</div></div>
   </div>
 
   <!-- Main menu -->
@@ -73,7 +72,7 @@
   <!-- Game over -->
   <div class="overlay" id="over">
     <h2 class="over-title">CREW ADRIFT</h2>
-    <p id="overMsg">Your cargo tumbled into the void!</p>
+    <p id="overMsg">The tower toppled into the void!</p>
     <div class="scoregrid">
       <div><div class="big" id="overScore">0</div><div class="lbl">Floor</div></div>
       <div><div class="big" id="overBest">0</div><div class="lbl">Best</div></div>
@@ -85,14 +84,11 @@
     <button class="btn ghost" id="overHome">Home</button>
   </div>
 
-  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · prototype v0.4</div>
+  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · 3D prototype v0.5</div>
 
+  <script src="vendor/three.min.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/audio.js"></script>
-  <script src="js/particles.js"></script>
-  <script src="js/cargo.js"></script>
-  <script src="js/background.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js3d/game3d.js"></script>
 </body>
 </html>
