@@ -28,7 +28,26 @@ constants:
     unit: px/s
     source: crane-swing
     referenced_by: []
-    note: "Perfect adalet koruması: amp*angularSpeed bununla sınırlanır → kare-adımı <10px band, yüksek katta perfect yakalanabilir kalır"
+    note: "Perfect fairness guard: amp*angularSpeed is capped so per-frame step <10px band; perfects stay catchable at high floors"
+  # --- Balance model (v0.3 pivot: no cutting; blocks keep full width) ---
+  - name: LEAN_LIMIT
+    value: 100
+    unit: px
+    source: stack-and-balance
+    referenced_by: []
+    note: "|lean| (dynamic tower drift) past which the tower topples. Forgiving; a perfect drop halves lean (recovery)."
+  - name: MAX_OVERHANG
+    value: 96
+    unit: px
+    source: stack-and-balance
+    referenced_by: []
+    note: "A badly missed drop (single-drop offset beyond this) falls off immediately."
+  - name: LEAN_GAIN
+    value: "0.3–0.6"
+    unit: factor
+    source: stack-and-balance
+    referenced_by: []
+    note: "Fraction of a drop's offset added to lean; ramps 0.3→0.6 over floors 0→8 (forgiving onboarding)."
   - name: REGEN_AT_COMBO
     value: 3
     unit: combo

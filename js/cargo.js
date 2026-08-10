@@ -171,21 +171,42 @@
     const acc = type.accent;
     const t = opts.t || 0;
     const panic = opts.panic || 0;
-    const r = Math.min(9, h * 0.2);
+    const r = Math.min(5, h * 0.13);   // boxier corners read as solid 3D
     const warm = type.id === 'living' ? '#bff59a' : type.id === 'liquid' ? '#bfefff' : MAT.warm;
+    const base = FACADE[style] || FACADE.home;
+    const tint = U.mix(base, cos.bodyTint || base, 0.4);
 
     ctx.save();
 
-    // zemin gölgesi
+    // ground contact shadow
     if (opts.glow !== false) {
-      ctx.fillStyle = 'rgba(0,0,0,0.26)';
-      ctx.beginPath(); ctx.ellipse(x + w / 2, y + h + 3, w * 0.46, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath(); ctx.ellipse(x + w / 2 + 5, y + h + 4, w * 0.48, 5, 0, 0, Math.PI * 2); ctx.fill();
     }
 
-    // --- facade gövde ---
-    const base = FACADE[style] || FACADE.home;
-    const tint = U.mix(base, cos.bodyTint || base, 0.4);
-    const g = ctx.createLinearGradient(x, y, x, y + h);
+    // --- 2.5D extrusion: top face (lightest) + right side face (darkest), top-left key light ---
+    const DEPTH = h * 0.34, edx = DEPTH * 0.87, edy = -DEPTH * 0.5;
+    // right side face
+    ctx.fillStyle = U.mix(tint, '#000000', 0.42);
+    ctx.beginPath();
+    ctx.moveTo(x + w, y + 2); ctx.lineTo(x + w, y + h - 1);
+    ctx.lineTo(x + w + edx, y + h - 1 + edy); ctx.lineTo(x + w + edx, y + 2 + edy);
+    ctx.closePath(); ctx.fill(); strokePath(ctx, OUTLINE, 1.6);
+    // top face
+    ctx.fillStyle = U.mix(tint, '#ffffff', 0.30);
+    ctx.beginPath();
+    ctx.moveTo(x + 1, y); ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w + edx, y + edy); ctx.lineTo(x + 1 + edx, y + edy);
+    ctx.closePath(); ctx.fill(); strokePath(ctx, OUTLINE, 1.6);
+    // accent stripe wraps onto the top face corner (material turns the corner)
+    ctx.fillStyle = U.mix(acc, '#ffffff', 0.1);
+    ctx.beginPath();
+    ctx.moveTo(x + 6, y + 2); ctx.lineTo(x + w - 6, y + 2);
+    ctx.lineTo(x + w - 6 + edx, y + 2 + edy); ctx.lineTo(x + 6 + edx, y + 2 + edy);
+    ctx.closePath(); ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1;
+
+    // --- facade (front face) ---
+    const g = ctx.createLinearGradient(x, y, x + w * 0.5, y + h);
     g.addColorStop(0, U.mix(tint, '#ffffff', 0.16));
     g.addColorStop(0.6, tint);
     g.addColorStop(1, U.mix(tint, '#000000', 0.3));

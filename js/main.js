@@ -148,6 +148,10 @@
   $('dailyBtn').addEventListener('click', (e) => { e.stopPropagation(); audio.init(); audio.ui(); game.startDaily(); syncHud(); });
   continueBtn.addEventListener('click', (e) => { e.stopPropagation(); audio.init(); audio.ui(); game.continueRun(); syncHud(); });
 
+  // offscreen buffer for a cheap global bloom (bright neon/windows spill light)
+  const bloom = document.createElement('canvas');
+  const bctx = bloom.getContext('2d');
+
   // --- game loop ---
   let last = performance.now();
   function frame(now) {
@@ -158,6 +162,20 @@
     ctx.save();
     ctx.scale(scale * dpr, scale * dpr);
     game.draw(ctx);
+    ctx.restore();
+
+    // global bloom: downscale → blur → add back with 'lighter'
+    const bw = Math.max(1, Math.round(canvas.width / 3)), bh = Math.max(1, Math.round(canvas.height / 3));
+    if (bloom.width !== bw) { bloom.width = bw; bloom.height = bh; }
+    bctx.clearRect(0, 0, bw, bh);
+    bctx.filter = 'blur(3px)';
+    bctx.drawImage(canvas, 0, 0, bw, bh);
+    bctx.filter = 'none';
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.22;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(bloom, 0, 0, canvas.width, canvas.height);
     ctx.restore();
 
     requestAnimationFrame(frame);

@@ -23,8 +23,12 @@
   const RAIL_Y = 62;
   const HANG_TOP_Y = 168;       // salınan kutunun üst kenarı
   const DESIRED_TOP_Y = 430;    // kule tepesinin hedef ekran Y'si
-  const REGEN_AT_COMBO = 3;     // kaç perfect'te genişleme/kalkan
-  const REGEN_AMOUNT = 16;      // her regen'de eklenen genişlik
+  const REGEN_AT_COMBO = 3;     // perfects needed for a shield reward
+  // --- Balance model (no cutting; blocks keep full width) ---
+  // Forgiving by design (Tower-Bloxx lesson): a slip only nudges the lean; several bad
+  // drops (or one wild miss) topple. A perfect drop straightens the tower (recovery).
+  const LEAN_LIMIT = 100;       // |lean| past which the tower topples (dramatic but reachable)
+  const MAX_OVERHANG = 96;      // a badly missed drop (offset beyond this) falls off immediately
 
   const STATE = { MENU: 'menu', AIMING: 'aiming', DROPPING: 'dropping', OVER: 'over' };
 
@@ -76,6 +80,7 @@
       this.lives = 3;
       this.shield = false;
       this.camIndex = 0;
+      this.lean = 0;                      // signed tower drift (px): top.x - baseCenter
 
       // features
       this.continues = 1;                 // one free continue per run (revive)
@@ -129,6 +134,7 @@
       this.lives = Math.max(this.lives, 1);
       this.shield = true;                 // safety shield on return
       this.combo = 0;
+      this.lean *= 0.3;                   // steadied on revive
       this.stabilizeTower(1.6);           // brief grace: tower steadied
       this.flash = 0.4; this.flashColor = PAL.blue;
       this._spawnActive();
@@ -226,14 +232,16 @@
       if (this.stabilizeTimer > 0) this.stabilizeTimer -= dt;
       if (this.popup) { this.popup.life -= dt; if (this.popup.life <= 0) this.popup = null; }
 
-      // kule sallanması (canlı kule) — stabilize'de donar
-      const instab = U.clamp(
-        U.map(this.floor, 0, 60, 0.1, 1) * 0.6 +
-        (1 - this.blocks[this.blocks.length - 1].w / BASE_W) * 0.5, 0, 1.2);
-      const swaySpd = 1.1 + this.floor * 0.01;
-      let targetSway = Math.sin(this.t * swaySpd) * instab * 10;
+      // tower wobble driven by imbalance (lean): the more off-balance, the bigger/faster
+      // the sway — and it biases toward the lean direction (it wants to fall that way).
+      this.instab = U.clamp(Math.abs(this.lean) / LEAN_LIMIT, 0, 1);
+      const baseWobble = U.map(this.floor, 0, 60, 1.5, 3.5);
+      const swaySpd = 1.4 + this.floor * 0.006 + this.instab * 4;
+      // static lean (the tower tilts toward its imbalance) + oscillation ∝ instability.
+      // Applied height-weighted at draw time so the base stays put and the top leans/wobbles.
+      let targetSway = this.lean * 0.62 + Math.sin(this.t * swaySpd) * (baseWobble + this.instab * 26);
       if (this.stabilizeTimer > 0) targetSway = 0;
-      this.swayX = U.approach(this.swayX, targetSway, dt, this.stabilizeTimer > 0 ? 8 : 3);
+      this.swayX = U.approach(this.swayX, targetSway, dt, this.stabilizeTimer > 0 ? 8 : 5);
 
       // rüzgar
       if (this.floor >= 8) {
@@ -291,46 +299,39 @@
       }
     }
 
-    // --- yerleşim & kesim çözümü -----------------------------------------
+    // --- balance placement resolution (no cutting) ----------------------
     _resolvePlacement() {
       const a = this.active;
       const below = this.blocks[this.blocks.length - 1];
-      const aLeft = a.x - a.w / 2, aRight = a.x + a.w / 2;
-      const bLeft = below.x - below.w / 2, bRight = below.x + below.w / 2;
-      const nl = Math.max(aLeft, bLeft), nr = Math.min(aRight, bRight);
-      const overlap = nr - nl;
-      const offset = a.x - below.x;
-
-      // tam ıskalama → kule tamamlanamaz
-      if (overlap <= 0) {
-        if (this.shield) { // kalkan tam ıskayı kurtarır: alt kutuya hizala
-          this._consumeShield(below);
-          this._commit(below.x, below.w, a.type, false);
-          return;
-        }
-        this._tumbleAndOver(a);
-        return;
-      }
-
+      const offset = a.x - below.x;               // horizontal error vs the floor below
       const isPerfect = Math.abs(offset) <= PERFECT_EPS;
 
-      // kırılgan kargo: mükemmel değilse patlar
+      // fragile cargo: a non-perfect drop detonates
       if (a.type.risk === 'fragile' && !isPerfect) {
-        if (this.shield) {
-          this._consumeShield(below);
-          this._commit((nl + nr) / 2, overlap, a.type, false);
-          return;
-        }
+        if (this.shield) { this._consumeShield(below); this._placeBalanced(below.x, a, false); return; }
         this._explodeFragile(a);
         return;
       }
 
-      if (isPerfect) {
-        this._perfectPlace(below, a);
-      } else {
-        this._cutPlace(a, below, nl, nr, overlap, aLeft, aRight, bLeft, bRight);
+      // shield auto-corrects one imperfect drop (snaps aligned, no lean added)
+      if (!isPerfect && this.shield) {
+        this._consumeShield(below);
+        this._placeBalanced(below.x, a, false);
+        return;
       }
+
+      // hangs off more than the block can bear → tips off immediately
+      if (Math.abs(offset) > MAX_OVERHANG) { this._toppleOver(a, offset); return; }
+
+      if (isPerfect) this._perfectPlace(below, a);
+      else this._leanPlace(below, a, offset);
     }
+
+    // commit a full-width block at its real landing x (lean is managed by callers)
+    _placeBalanced(x, a, perfect) { this._commit(x, BASE_W, a.type, perfect); }
+
+    // early floors are forgiving (near-unlosable onboarding), later drops count fully
+    _leanGain() { return U.clamp(U.map(this.floor, 0, 8, 0.3, 0.6), 0.3, 0.6); }
 
     _perfectPlace(below, a) {
       this.combo++;
@@ -343,52 +344,42 @@
       this.particles.perfect(cx, topY, PAL.gold);
       this.flash = 0.5; this.flashColor = PAL.gold;
       this.shake = Math.max(this.shake, 3);
-      this._popup(this.combo >= 2 ? `PERFECT ×${this.combo}` : 'PERFECT', PAL.gold);
-
-      let w = below.w;
-      // combo ödülü: genişleme + kalkan
+      // RECOVERY: a perfect drop straightens the tower (comeback fantasy / relief)
+      const wasLeaning = Math.abs(this.lean) > 18;
+      this.lean *= 0.5;
+      this._popup(wasLeaning ? 'STEADIED!' : (this.combo >= 2 ? `PERFECT ×${this.combo}` : 'PERFECT'),
+        wasLeaning ? PAL.green : PAL.gold);
+      this._placeBalanced(cx, a, true);
+      // combo reward: shield (auto-corrects the next slip) + extra straighten
       if (this.combo > 0 && this.combo % REGEN_AT_COMBO === 0) {
-        w = Math.min(BASE_W, below.w + REGEN_AMOUNT);
-        this.shield = true;
+        this.shield = true; this.lean *= 0.4;
         this.audio.shield();
         this.particles.perfect(cx, topY, PAL.blue);
-        this._popup('SHIELD + EXPAND!', PAL.blue);
+        this._popup('SHIELD!', PAL.blue);
       }
-      this._commit(cx, w, a.type, true);
     }
 
-    _cutPlace(a, below, nl, nr, overlap, aLeft, aRight, bLeft, bRight) {
-      // kalkan varsa kesimi emer (genişlik korunur)
-      if (this.shield) {
-        this._consumeShield(below);
-        this._commit((nl + nr) / 2, Math.min(a.w, below.w), a.type, false);
-        return;
-      }
+    _leanPlace(below, a, offset) {
+      // imperfect: full-width block sits offset → the tower leans that way and wobbles.
+      // Forgiving: one slip only nudges the lean; it takes several bad drops (or one
+      // wild miss) to topple. Correct by dropping toward the opposite side.
       this.combo = 0;
-      this.audio.slice();
-      this._haptic(30);
-      const cx = (nl + nr) / 2;
+      this.audio.place();
+      this._haptic(24);
+      const cx = below.x + offset;
       const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
+      this.particles.slice(cx, topScreen + BLOCK_H / 2, PAL.blue);
+      this.shake = Math.max(this.shake, 3 + Math.abs(offset) * 0.04);
 
-      // kesilen parça(lar)ı düşen debris olarak fırlat
-      if (aLeft < bLeft) this._spawnDebris(aLeft, nl, topScreen, a.type, -1);
-      if (aRight > bRight) this._spawnDebris(nr, aRight, topScreen, a.type, 1);
+      const prevAbs = Math.abs(this.lean);
+      this.lean += offset * this._leanGain();
+      const nowAbs = Math.abs(this.lean);
 
-      const sliceX = aLeft < bLeft ? nl : nr;
-      this.particles.slice(sliceX, topScreen + BLOCK_H / 2, PAL.red);
-      this.flash = 0.25; this.flashColor = PAL.red;
-      this.shake = Math.max(this.shake, 5);
+      this._placeBalanced(cx, a, false);
 
-      // near-miss "clutch": razor-thin overlap → reward + widen next module
-      const clutch = overlap < 20;
-      this._commit(cx, overlap, a.type, false);
-
-      if (clutch) {
-        this._popup('CLUTCH!', PAL.gold);
-        this.nextWidthBonus = 12;
-        this.audio.shield();
-        this.flash = Math.max(this.flash, 0.3); this.flashColor = PAL.gold;
-      }
+      if (nowAbs > LEAN_LIMIT) { this._toppleOver(a, offset, true); return; }
+      if (nowAbs > LEAN_LIMIT * 0.72) { this._popup('WOBBLING!', PAL.red); this.flash = Math.max(this.flash, 0.25); this.flashColor = PAL.red; this._haptic(40); }
+      else if (nowAbs < prevAbs - 5) { this._popup('BALANCED!', PAL.green); }
     }
 
     _consumeShield(below) {
@@ -399,6 +390,34 @@
       this.particles.perfect(below.x, topY, PAL.blue);
       this.flash = 0.3; this.flashColor = PAL.blue;
       this.combo = 0;
+    }
+
+    // tower collapses (over-overhang or too much lean)
+    _toppleOver(a, offset, leaned) {
+      this.audio.miss();
+      this._haptic(70);
+      const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
+      // scatter the top few floors as tumbling debris
+      const dir = U.sign(offset || this.lean || 1);
+      for (let k = 0; k < Math.min(4, this.blocks.length); k++) {
+        const b = this.blocks[this.blocks.length - 1 - k];
+        this.particles.spawn({
+          x: b.x, y: this.screenYtop(this.blocks.length - 1 - k) + BLOCK_H / 2,
+          vx: dir * (1 + k) + this.fxRng() * 2, vy: -2 - this.fxRng() * 2,
+          life: 2.6, maxLife: 2.6, size: BASE_W * 0.42, color: b.type.color,
+          gravity: 0.5, drag: 0.995, shape: 'rect', vr: (this.fxRng() - 0.5) * 0.4, rot: 0,
+        });
+      }
+      // also the active piece
+      this.particles.spawn({
+        x: a.x, y: topScreen + BLOCK_H / 2, vx: dir * 2, vy: -2,
+        life: 2.6, maxLife: 2.6, size: BASE_W * 0.42, color: a.type.color,
+        gravity: 0.5, drag: 0.995, shape: 'rect', vr: (this.fxRng() - 0.5) * 0.4, rot: 0,
+      });
+      this.flash = 0.5; this.flashColor = PAL.red;
+      this.shake = Math.max(this.shake, 12);
+      this._popup(leaned ? 'TOPPLED!' : 'FELL OFF!', PAL.red);
+      this._gameOver();
     }
 
     _commit(cx, w, type, perfect) {
@@ -549,9 +568,9 @@
       const camScrollPx = this.camIndex * BLOCK_H;
       this.bg.draw(ctx, W, H, this.floor, camScrollPx);
 
-      // tower + active module share a sway/shake translation
+      // screen shake is uniform; the lean/wobble (swayX) is applied height-weighted per block
       ctx.save();
-      ctx.translate(this.shakeX + this.swayX, this.shakeY);
+      ctx.translate(this.shakeX, this.shakeY);
 
       this._drawBestLine(ctx);
       this._drawTower(ctx);
@@ -573,10 +592,41 @@
       // crane (fixed at screen top)
       if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawCrane(ctx);
 
-      // zone progress bar + floaters + combo popup
-      if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawZoneBar(ctx);
+      // zone progress bar + balance meter + floaters + combo popup
+      if (this.state === STATE.AIMING || this.state === STATE.DROPPING) {
+        this._drawZoneBar(ctx);
+        this._drawBalanceMeter(ctx);
+      }
       this._drawFloaters(ctx);
       if (this.popup) this._drawPopup(ctx);
+    }
+
+    _drawBalanceMeter(ctx) {
+      // legible center-of-gravity indicator: needle drifts to the lean side, red near the edge
+      const bw = 190, bx = W / 2 - bw / 2, by = 150, bh = 9;
+      const p = U.clamp(this.lean / LEAN_LIMIT, -1, 1);
+      const danger = Math.abs(p);
+      ctx.save();
+      // track
+      ctx.fillStyle = U.rgba('#0a1220', 0.6);
+      U.roundRect(ctx, bx, by, bw, bh, bh / 2); ctx.fill();
+      // green safe zone in the middle
+      ctx.fillStyle = U.rgba(PAL.green, 0.25);
+      U.roundRect(ctx, W / 2 - bw * 0.16, by, bw * 0.32, bh, bh / 2); ctx.fill();
+      // center tick
+      ctx.strokeStyle = U.rgba(PAL.white, 0.4); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(W / 2, by - 2); ctx.lineTo(W / 2, by + bh + 2); ctx.stroke();
+      // needle
+      const nx = W / 2 + p * (bw / 2 - 6);
+      const col = danger > 0.72 ? PAL.red : danger > 0.4 ? PAL.gold : PAL.green;
+      ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(nx, by + bh / 2, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      // label
+      ctx.fillStyle = U.rgba(col, 0.9); ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText('BALANCE', W / 2, by - 4);
+      ctx.restore();
     }
 
     _drawBestLine(ctx) {
@@ -628,13 +678,18 @@
 
     _drawTower(ctx) {
       const n = this.blocks.length;
-      // sadece görünür blokları çiz
+      const top = Math.max(1, n - 1);
+      // draw only visible blocks
       for (let i = 0; i < n; i++) {
         const b = this.blocks[i];
         const yTop = this.screenYtop(i);
         if (yTop > H + 60) continue;
         if (yTop + BLOCK_H < -60) break;
         const isTop = i === n - 1;
+        // height-weighted lean/wobble: base stays put, higher floors sway more
+        const bsway = this.swayX * (i / top);
+        ctx.save();
+        ctx.translate(bsway, 0);
         // living-tower panic: bigger sway → balcony residents panic
         const panic = U.clamp(Math.abs(this.swayX) / 6, 0, 1);
         // squash & stretch on a freshly placed floor (~0.24s)
@@ -666,8 +721,9 @@
           ctx.stroke();
           ctx.restore();
         }
+        ctx.restore(); // close per-block height-weighted sway translate
       }
-      // taban zemin çizgisi
+      // base ground line
       const groundY = this.screenYtop(0) + BLOCK_H;
       if (groundY < H + 40 && this.floor < 8) {
         ctx.strokeStyle = U.rgba(PAL.blue, 0.25);
@@ -678,13 +734,16 @@
 
     _drawActive(ctx) {
       const a = this.active;
+      // the active module and the tower top share the full sway so logical alignment
+      // (a.x vs below.x) reads as visual alignment
+      ctx.save();
+      ctx.translate(this.swayX, 0);
       const x = a.x - a.w / 2;
-      // yer gölgesi (hedef hizalama yardımcısı)
       const below = this.blocks[this.blocks.length - 1];
       const topScreen = this.screenYtop(this.blocks.length - 1) - BLOCK_H;
       const off = Math.abs(a.x - below.x);
       const good = off <= PERFECT_EPS;
-      ctx.save();
+      // drop guide
       ctx.setLineDash([6, 6]);
       ctx.strokeStyle = good ? U.rgba(PAL.gold, 0.9) : U.rgba(PAL.white, 0.25);
       ctx.lineWidth = good ? 2.5 : 1.5;
@@ -692,9 +751,10 @@
       ctx.moveTo(a.x, a.y + BLOCK_H);
       ctx.lineTo(a.x, topScreen + BLOCK_H);
       ctx.stroke();
-      ctx.restore();
+      ctx.setLineDash([]);
 
       Cargo.drawCargo(ctx, x, a.y, a.w, BLOCK_H, a.type, { mode: 'delivery', zoneStyle: Cargo.styleForFloor(this.floor + 1), cosmetic: a.cosmetic, glow: true, t: this.t });
+      ctx.restore();
     }
 
     _drawCrane(ctx) {

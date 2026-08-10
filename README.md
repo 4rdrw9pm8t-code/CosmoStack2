@@ -2,13 +2,15 @@
 
 **Aetheris Games** · Neon space-cargo stacking game · Hyper-casual / Arcade
 
-Drop the room module hanging from the tractor-beam claw at the perfect moment,
-slice it, and **build a tower** — start on cozy house floors, climb through
-apartment blocks, then space habitat pods, all the way to a black hole. Every
-placed floor becomes a living home with warm windows and aliens/robots/astronauts
-on the balconies who panic when the tower sways. Hand-drawn chunky comic style,
-Apple-Arcade clean. Zero dependencies, no external assets — pure HTML5 Canvas +
-JavaScript, all visuals and audio procedural.
+Drop the room module hanging from the tractor-beam claw at the perfect moment and
+**keep the tower balanced**. Blocks never shrink — a perfect drop *steadies* the
+tower, an off-centre drop makes it lean and wobble, and too much lean topples it
+(forgiving, Tower-Bloxx style: recover by dropping toward the opposite side). Climb
+from cozy house floors through apartment blocks to space habitat pods, all the way
+to a black hole. Every placed floor becomes a living home with warm windows and
+aliens/robots/astronauts on the balconies who panic when the tower sways. Chunky
+**2.5D** look with global bloom, Apple-Arcade clean. Zero dependencies, no external
+assets — pure HTML5 Canvas + JavaScript, all visuals and audio procedural.
 
 ![Galactic Stack: Chaos Cargo gameplay](assets/preview.png)
 
@@ -32,8 +34,8 @@ Add `?seed=<number>` to the URL for a fixed, repeatable run.
 ## 🎮 Features
 
 **Core**
-- Swing + tap + plasma slice; miss the overlap and the overhang is cut off.
-- Perfect combo with rising synth notes; 3× perfect → shield + width regen.
+- Swing + tap + **balance**: full-size blocks; imperfect drops lean/wobble the tower, too much lean topples it, opposite drops recover it. A live balance meter shows the tower's centre of gravity.
+- Perfect combo with rising synth notes; a perfect drop steadies the lean; 3× perfect → shield (auto-corrects the next slip).
 - 5 chaotic cargo types: standard, live (wobbles), liquid N₂ (light), anti-gravity (freezes), explosive (be perfect!).
 - Wind drift + meteors that jolt the swing.
 - Living tower: warm-lit windows with silhouettes, balcony residents that panic/wave.
