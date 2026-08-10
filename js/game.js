@@ -592,6 +592,9 @@
       // crane (fixed at screen top)
       if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawCrane(ctx);
 
+      // foreground dust motes (parallax depth over the tower)
+      this.bg.drawForeground(ctx, W, H);
+
       // zone progress bar + balance meter + floaters + combo popup
       if (this.state === STATE.AIMING || this.state === STATE.DROPPING) {
         this._drawZoneBar(ctx);

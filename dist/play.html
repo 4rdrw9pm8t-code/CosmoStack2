@@ -201,7 +201,7 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
   <!-- Main menu -->
   <div class="overlay" id="menu">
     <h1 class="logo">GALACTIC STACK<span class="sub">CHAOS CARGO</span></h1>
-    <p class="tagline">Drop the cargo from the tractor-beam claw at the perfect moment. Slice it, stack it, and build a tower from a cozy home all the way to a black hole.</p>
+    <p class="tagline">Drop the cargo from the tractor-beam claw at the perfect moment. Keep the tower balanced and build it from a cozy home all the way to a black hole.</p>
     <button class="btn" data-start>Play</button>
     <button class="btn ghost" id="dailyBtn">🗓 Daily Challenge</button>
     <div class="legend">
@@ -237,7 +237,7 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
     <button class="btn ghost" id="overHome">Home</button>
   </div>
 
-  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · prototype v0.2</div>
+  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · prototype v0.4</div>
 <script>
 /* ===== utils.js ===== */
 /* =========================================================================
@@ -755,10 +755,15 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
     // perde (üst iki kavis)
     ctx.fillStyle = U.rgba(MAT.curtain, 0.9);
     ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + w * 0.25, y + h * 0.28, x + w * 0.5, y); ctx.quadraticCurveTo(x + w * 0.75, y + h * 0.28, x + w, y); ctx.lineTo(x + w, y); ctx.lineTo(x, y); ctx.closePath(); ctx.fill();
-    // çerçeve + mullion
+    // frame + mullion
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; U.roundRect(ctx, x, y, w, h, 2.5); ctx.stroke();
     ctx.strokeStyle = U.rgba(OUTLINE, 0.7); ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke();
+    // recess: dark inset top-left, bright sill bottom-right → window punched into a wall with thickness
+    ctx.strokeStyle = U.rgba('#000000', 0.28); ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(x + 1, y + h - 1); ctx.lineTo(x + 1, y + 1); ctx.lineTo(x + w - 1, y + 1); ctx.stroke();
+    ctx.strokeStyle = U.rgba('#ffffff', 0.26);
+    ctx.beginPath(); ctx.moveTo(x + w - 1, y + 2); ctx.lineTo(x + w - 1, y + h - 1); ctx.lineTo(x + 2, y + h - 1); ctx.stroke();
     ctx.restore();
   }
 
@@ -807,6 +812,19 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
     ctx.lineTo(x + w - 6 + edx, y + 2 + edy); ctx.lineTo(x + 6 + edx, y + 2 + edy);
     ctx.closePath(); ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1;
 
+    // per-zone surface finish on the 3D faces
+    if (style === 'apt') {
+      // brushed metal: faint horizontal lines on the side face
+      ctx.strokeStyle = U.rgba('#000000', 0.16); ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) { const yy = y + (h / 4) * i; ctx.beginPath(); ctx.moveTo(x + w, yy); ctx.lineTo(x + w + edx, yy + edy); ctx.stroke(); }
+    } else if (style === 'pod') {
+      // glossy composite: bright highlight streak along the front edge of the top face
+      ctx.strokeStyle = U.rgba('#ffffff', 0.35); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + w * 0.15, y - 0.5); ctx.lineTo(x + w * 0.6, y - 0.5); ctx.stroke();
+      ctx.strokeStyle = U.rgba(MAT.cyan, 0.3);
+      ctx.beginPath(); ctx.moveTo(x + w, y + h * 0.4); ctx.lineTo(x + w + edx, y + h * 0.4 + edy); ctx.stroke();
+    }
+
     // --- facade (front face) ---
     const g = ctx.createLinearGradient(x, y, x + w * 0.5, y + h);
     g.addColorStop(0, U.mix(tint, '#ffffff', 0.16));
@@ -822,6 +840,17 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
     ctx.restore();
 
     U.roundRect(ctx, x, y, w, h, r); strokePath(ctx, OUTLINE, OW);
+
+    // contact shadow at the base — grounds each floor onto the one below (AO)
+    ctx.save(); ctx.beginPath(); U.roundRect(ctx, x, y, w, h, r); ctx.clip();
+    const csh = ctx.createLinearGradient(0, y + h - 9, 0, y + h);
+    csh.addColorStop(0, 'rgba(0,0,0,0)'); csh.addColorStop(1, 'rgba(0,0,0,0.30)');
+    ctx.fillStyle = csh; ctx.fillRect(x, y + h - 9, w, 9);
+    ctx.restore();
+    // cool rim light on the top-left silhouette — separates the tower from the sky
+    ctx.strokeStyle = U.rgba('#dfeeff', 0.42); ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x + r, y + 1.3); ctx.lineTo(x + w - r, y + 1.3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 1.3, y + r); ctx.lineTo(x + 1.3, y + h - r); ctx.stroke();
 
     // --- üst korniş (kat ayrımı) ---
     ctx.fillStyle = U.mix(tint, '#000000', 0.28);
@@ -954,6 +983,9 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       ];
       // shooting star
       this.shoot = null; this.shootTimer = 2 + rng() * 4;
+      // foreground dust motes (parallax depth)
+      this.dust = [];
+      for (let i = 0; i < 26; i++) this.dust.push({ x: rng(), y: rng(), r: 0.5 + rng() * 2.4, sp: 0.3 + rng() * 0.9, ph: rng() * 6.28 });
       // mid-ground space stations (silhouettes)
       this.stations = [
         { x: 0.14, y: 0.52, s: 1.0, kind: 'saucer' },
@@ -1023,6 +1055,19 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       ctx.restore();
     }
 
+    // drifting dust motes in front of the tower (call after the tower is drawn)
+    drawForeground(ctx, W, H) {
+      ctx.save();
+      for (const d of this.dust) {
+        const py = ((d.y - this.t * 0.02 * d.sp) % 1 + 1) % 1;
+        const px = (d.x + Math.sin(this.t * 0.3 + d.ph) * 0.012);
+        ctx.globalAlpha = 0.08 + 0.09 * (0.5 + 0.5 * Math.sin(this.t + d.ph));
+        ctx.fillStyle = '#eaf6f2';
+        ctx.beginPath(); ctx.arc(((px % 1) + 1) % 1 * W, py * H, d.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
     draw(ctx, W, H, floor, camScroll) {
       const z = this._zone(floor);
       const A = SKY[z.a], B = SKY[z.b];
@@ -1032,6 +1077,11 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       g.addColorStop(0.72, U.mix(A[2], B[2], z.t));
       g.addColorStop(1, U.mix(A[3], B[3], z.t));
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+      // upper-left light source glow — motivates the global top-left key light
+      const lg = ctx.createRadialGradient(W * 0.22, H * 0.08, 8, W * 0.22, H * 0.08, W * 0.95);
+      lg.addColorStop(0, U.rgba('#5a7296', 0.16)); lg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
 
       // nebula clouds (grow in with altitude)
       const nebVis = U.clamp(U.map(floor, 25, 55, 0, 1), 0, 1);
@@ -1801,6 +1851,9 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       // crane (fixed at screen top)
       if (this.state === STATE.AIMING || this.state === STATE.DROPPING) this._drawCrane(ctx);
 
+      // foreground dust motes (parallax depth over the tower)
+      this.bg.drawForeground(ctx, W, H);
+
       // zone progress bar + balance meter + floaters + combo popup
       if (this.state === STATE.AIMING || this.state === STATE.DROPPING) {
         this._drawZoneBar(ctx);
@@ -2268,7 +2321,8 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
     bctx.filter = 'none';
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.22;
+    // reactive bloom: pulses brighter on perfect drops / flashes
+    ctx.globalAlpha = 0.2 + Math.min(0.22, (game.flash || 0) * 0.4);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(bloom, 0, 0, canvas.width, canvas.height);
     ctx.restore();

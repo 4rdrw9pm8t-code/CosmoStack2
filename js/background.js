@@ -34,6 +34,9 @@
       ];
       // shooting star
       this.shoot = null; this.shootTimer = 2 + rng() * 4;
+      // foreground dust motes (parallax depth)
+      this.dust = [];
+      for (let i = 0; i < 26; i++) this.dust.push({ x: rng(), y: rng(), r: 0.5 + rng() * 2.4, sp: 0.3 + rng() * 0.9, ph: rng() * 6.28 });
       // mid-ground space stations (silhouettes)
       this.stations = [
         { x: 0.14, y: 0.52, s: 1.0, kind: 'saucer' },
@@ -103,6 +106,19 @@
       ctx.restore();
     }
 
+    // drifting dust motes in front of the tower (call after the tower is drawn)
+    drawForeground(ctx, W, H) {
+      ctx.save();
+      for (const d of this.dust) {
+        const py = ((d.y - this.t * 0.02 * d.sp) % 1 + 1) % 1;
+        const px = (d.x + Math.sin(this.t * 0.3 + d.ph) * 0.012);
+        ctx.globalAlpha = 0.08 + 0.09 * (0.5 + 0.5 * Math.sin(this.t + d.ph));
+        ctx.fillStyle = '#eaf6f2';
+        ctx.beginPath(); ctx.arc(((px % 1) + 1) % 1 * W, py * H, d.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
     draw(ctx, W, H, floor, camScroll) {
       const z = this._zone(floor);
       const A = SKY[z.a], B = SKY[z.b];
@@ -112,6 +128,11 @@
       g.addColorStop(0.72, U.mix(A[2], B[2], z.t));
       g.addColorStop(1, U.mix(A[3], B[3], z.t));
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+      // upper-left light source glow — motivates the global top-left key light
+      const lg = ctx.createRadialGradient(W * 0.22, H * 0.08, 8, W * 0.22, H * 0.08, W * 0.95);
+      lg.addColorStop(0, U.rgba('#5a7296', 0.16)); lg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
 
       // nebula clouds (grow in with altitude)
       const nebVis = U.clamp(U.map(floor, 25, 55, 0, 1), 0, 1);

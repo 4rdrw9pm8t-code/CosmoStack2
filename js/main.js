@@ -173,7 +173,8 @@
     bctx.filter = 'none';
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.22;
+    // reactive bloom: pulses brighter on perfect drops / flashes
+    ctx.globalAlpha = 0.2 + Math.min(0.22, (game.flash || 0) * 0.4);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(bloom, 0, 0, canvas.width, canvas.height);
     ctx.restore();

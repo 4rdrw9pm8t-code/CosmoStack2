@@ -153,10 +153,15 @@
     // perde (üst iki kavis)
     ctx.fillStyle = U.rgba(MAT.curtain, 0.9);
     ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + w * 0.25, y + h * 0.28, x + w * 0.5, y); ctx.quadraticCurveTo(x + w * 0.75, y + h * 0.28, x + w, y); ctx.lineTo(x + w, y); ctx.lineTo(x, y); ctx.closePath(); ctx.fill();
-    // çerçeve + mullion
+    // frame + mullion
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2; U.roundRect(ctx, x, y, w, h, 2.5); ctx.stroke();
     ctx.strokeStyle = U.rgba(OUTLINE, 0.7); ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke();
+    // recess: dark inset top-left, bright sill bottom-right → window punched into a wall with thickness
+    ctx.strokeStyle = U.rgba('#000000', 0.28); ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(x + 1, y + h - 1); ctx.lineTo(x + 1, y + 1); ctx.lineTo(x + w - 1, y + 1); ctx.stroke();
+    ctx.strokeStyle = U.rgba('#ffffff', 0.26);
+    ctx.beginPath(); ctx.moveTo(x + w - 1, y + 2); ctx.lineTo(x + w - 1, y + h - 1); ctx.lineTo(x + 2, y + h - 1); ctx.stroke();
     ctx.restore();
   }
 
@@ -205,6 +210,19 @@
     ctx.lineTo(x + w - 6 + edx, y + 2 + edy); ctx.lineTo(x + 6 + edx, y + 2 + edy);
     ctx.closePath(); ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1;
 
+    // per-zone surface finish on the 3D faces
+    if (style === 'apt') {
+      // brushed metal: faint horizontal lines on the side face
+      ctx.strokeStyle = U.rgba('#000000', 0.16); ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) { const yy = y + (h / 4) * i; ctx.beginPath(); ctx.moveTo(x + w, yy); ctx.lineTo(x + w + edx, yy + edy); ctx.stroke(); }
+    } else if (style === 'pod') {
+      // glossy composite: bright highlight streak along the front edge of the top face
+      ctx.strokeStyle = U.rgba('#ffffff', 0.35); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + w * 0.15, y - 0.5); ctx.lineTo(x + w * 0.6, y - 0.5); ctx.stroke();
+      ctx.strokeStyle = U.rgba(MAT.cyan, 0.3);
+      ctx.beginPath(); ctx.moveTo(x + w, y + h * 0.4); ctx.lineTo(x + w + edx, y + h * 0.4 + edy); ctx.stroke();
+    }
+
     // --- facade (front face) ---
     const g = ctx.createLinearGradient(x, y, x + w * 0.5, y + h);
     g.addColorStop(0, U.mix(tint, '#ffffff', 0.16));
@@ -220,6 +238,17 @@
     ctx.restore();
 
     U.roundRect(ctx, x, y, w, h, r); strokePath(ctx, OUTLINE, OW);
+
+    // contact shadow at the base — grounds each floor onto the one below (AO)
+    ctx.save(); ctx.beginPath(); U.roundRect(ctx, x, y, w, h, r); ctx.clip();
+    const csh = ctx.createLinearGradient(0, y + h - 9, 0, y + h);
+    csh.addColorStop(0, 'rgba(0,0,0,0)'); csh.addColorStop(1, 'rgba(0,0,0,0.30)');
+    ctx.fillStyle = csh; ctx.fillRect(x, y + h - 9, w, 9);
+    ctx.restore();
+    // cool rim light on the top-left silhouette — separates the tower from the sky
+    ctx.strokeStyle = U.rgba('#dfeeff', 0.42); ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x + r, y + 1.3); ctx.lineTo(x + w - r, y + 1.3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 1.3, y + r); ctx.lineTo(x + 1.3, y + h - r); ctx.stroke();
 
     // --- üst korniş (kat ayrımı) ---
     ctx.fillStyle = U.mix(tint, '#000000', 0.28);
