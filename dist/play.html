@@ -255,7 +255,7 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
     <button class="btn ghost" id="overHome">Home</button>
   </div>
 
-  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · 3D prototype v0.8</div>
+  <div class="credit">AETHERIS GAMES · Galactic Stack: Chaos Cargo · 3D prototype v0.9</div>
 <script>
 /* ===== vendor/three.min.js ===== */
 /**
@@ -587,10 +587,19 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       g.beginPath(); g.moveTo(wx + wcw / 2, wy); g.lineTo(wx + wcw / 2, wy + wch); g.moveTo(wx, wy + wch / 2); g.lineTo(wx + wcw, wy + wch / 2); g.stroke();
       if (lit) { e.fillStyle = warm; roundRect(e, wx, wy, wcw, wch, 3); e.fill(); }
     }
-    // ground-floor entrance / balcony glow strip
-    g.fillStyle = '#141a26'; g.fillRect(S * 0.08, S * 0.72, S * 0.84, S * 0.09);
-    g.fillStyle = U.mix(type.accent, '#ffffff', 0.2); g.fillRect(S * 0.1, S * 0.735, S * 0.8, S * 0.02);
-    e.fillStyle = type.accent; e.fillRect(S * 0.1, S * 0.735, S * 0.8, S * 0.02);
+    // habitat balcony: ledge + railing + a lit door (echoes the hand-drawn modules)
+    const by = S * 0.70;
+    g.fillStyle = '#10161f'; g.fillRect(S * 0.06, by, S * 0.88, S * 0.05);            // ledge slab
+    g.strokeStyle = 'rgba(40,54,72,0.95)'; g.lineWidth = 2;                            // balusters
+    for (let bx = S * 0.12; bx <= S * 0.9; bx += S * 0.1) { g.beginPath(); g.moveTo(bx, by + S * 0.05); g.lineTo(bx, by + S * 0.13); g.stroke(); }
+    g.fillStyle = U.mix(type.accent, '#ffffff', 0.25); g.fillRect(S * 0.06, by - 2, S * 0.88, S * 0.022);  // neon handrail
+    e.fillStyle = type.accent; e.fillRect(S * 0.06, by - 2, S * 0.88, S * 0.022);
+    const dw = S * 0.17, dh = S * 0.2, dx = S * 0.7;                                   // door
+    g.fillStyle = '#0b131e'; roundRect(g, dx, by - dh, dw, dh, 5); g.fill();
+    const doorLit = rng() > 0.45;
+    g.fillStyle = doorLit ? U.mix(warm, '#000', 0.05) : '#132234'; roundRect(g, dx + 3, by - dh + 3, dw - 6, dh - 6, 4); g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(dx + dw * 0.5 - 1, by - dh + 4, 2, dh - 8);
+    if (doorLit) { e.fillStyle = warm; roundRect(e, dx + 3, by - dh + 3, dw - 6, dh - 6, 4); e.fill(); }
     // zone signage: pod → cyan panel lines
     if (zone.style === 'pod') { g.strokeStyle = 'rgba(120,230,255,0.5)'; g.lineWidth = 1.5; for (let i = 0; i < 3; i++) { const yy = S * (0.3 + i * 0.12); g.beginPath(); g.moveTo(S * 0.16, yy); g.lineTo(S * 0.4, yy); g.stroke(); } e.strokeStyle = 'rgba(120,230,255,0.6)'; e.lineWidth = 1.5; for (let i = 0; i < 3; i++) { const yy = S * (0.3 + i * 0.12); e.beginPath(); e.moveTo(S * 0.16, yy); e.lineTo(S * 0.4, yy); e.stroke(); } }
     // number plaque
@@ -924,7 +933,7 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       if (this.state !== 'over' || this.continues <= 0) return false;
       this.continues--; this.lives = Math.max(this.lives, 1); this.shield = true; this.combo = 0;
       // catch the fall: un-tumble the tower and shed unstable top floors until safe
-      for (const b of this.blocks) { b.tumble = null; b.mesh.rotation.set(0, 0, 0); b.mesh.scale.set(1, 1, 1); }
+      for (const b of this.blocks) { b.tumble = null; b.wob = 0; b.wobV = 0; b.mesh.rotation.set(0, 0, 0); b.mesh.scale.set(1, 1, 1); }
       while (this.blocks.length > 1 && Math.abs(this.blocks[this.blocks.length - 1].x) > LEAN_LIMIT * 0.6) {
         const b = this.blocks.pop(); this.tower.remove(b.mesh); this.floor = Math.max(0, this.floor - 1);
       }
@@ -1020,6 +1029,9 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       if (this.state === 'aiming') this._aim(dt);
       else if (this.state === 'dropping') this._drop(dt);
 
+      // elastic tower sway (visual only — settles back to the logical staircase)
+      if (this.state !== 'over') this._flex(dt);
+
       // camera follows the top; pans slightly toward the lean so a drifting tower
       // stays framed, but the swing centre stays at world x=0 (stable aiming).
       const topY = this.blocks.length * BH;
@@ -1071,6 +1083,8 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       a.x = sway;
       a.mesh.position.x = a.x;
       a.mesh.rotation.y = Math.sin(a.phase) * 0.12;
+      // hanging-from-the-cable pendulum: tilt opposite to the swing velocity
+      a.mesh.rotation.z = -Math.cos(a.phase) * 0.17 * (amp / 1.2);
       // perfect-drop target footprint on the top block
       const below = this.blocks[this.blocks.length - 1];
       const good = Math.abs(a.x - below.x) <= PERFECT_EPS;
@@ -1085,8 +1099,34 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       const a = this.active;
       a.vy += 3.4 * dt;
       a.mesh.position.y -= a.vy;
+      a.mesh.rotation.z = U.approach(a.mesh.rotation.z, 0, dt, 10);   // level out as it falls
       if (this.fxRng() < 0.7) this._trail(a.x, a.mesh.position.y - BH * 0.5, a.golden ? 0xffcf4d : a.type.accent);
       if (a.mesh.position.y <= a.targetY) { a.mesh.position.y = a.targetY; this._resolve(); }
+    }
+
+    // Elastic tower: each floor is a damped torsional spring coupled to the floor
+    // below (a whip), driven by a faint idle wind that grows with instability. It
+    // settles back to the logical staircase within ~0.5s, so aiming stays honest.
+    _flex(dt) {
+      const B = this.blocks; if (!B.length) return;
+      const K = 55, DAMP = 6.0, COUP = 20, LIM = 0.26;
+      const idle = 0.0035 + this.instab * 0.02;
+      B[0].wob = 0; B[0].wobV = 0;
+      B[0].mesh.position.set(B[0].x, BH / 2, 0); B[0].mesh.rotation.z = 0;
+      let below = 0, shiftX = 0;
+      for (let i = 1; i < B.length; i++) {
+        const b = B[i];
+        if (b.wob === undefined) { b.wob = 0; b.wobV = 0; }
+        const drive = Math.sin(this.t * 1.7 + i * 0.6) * idle * Math.min(i, 6);
+        const acc = -K * b.wob - DAMP * b.wobV + COUP * (below - b.wob) + K * drive;
+        b.wobV += acc * dt; b.wob += b.wobV * dt;
+        if (b.wob > LIM) { b.wob = LIM; b.wobV *= -0.3; } else if (b.wob < -LIM) { b.wob = -LIM; b.wobV *= -0.3; }
+        b.mesh.rotation.z = b.wob;
+        b.mesh.position.x = b.x + shiftX;
+        b.mesh.position.y = i * BH + BH / 2;
+        shiftX += Math.sin(b.wob) * BH;
+        below = b.wob;
+      }
     }
     _trail(x, y, hex) {
       const m = this.partPool.pop() || new T.Mesh(new T.SphereGeometry(0.05, 6, 6), new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
@@ -1160,9 +1200,15 @@ body.playing #hint { opacity: 0.5; animation: pulse 1.6s ease-in-out infinite; }
       const type = a.type;
       // reuse its materials by creating a placed block
       const i = this.blocks.length;
-      const mesh = a.mesh; mesh.position.set(x, i * BH + BH / 2, 0); mesh.rotation.y = 0; mesh.receiveShadow = true;
+      const mesh = a.mesh; mesh.position.set(x, i * BH + BH / 2, 0); mesh.rotation.set(0, 0, 0); mesh.receiveShadow = true;
       this.tower.add(mesh);
-      this.blocks.push({ x, type, mesh, born: this.t, mats: a.mats, pop: 1 });
+      const prev = this.blocks[i - 1];
+      const nb = { x, type, mesh, born: this.t, mats: a.mats, pop: 1, wob: 0, wobV: 0 };
+      this.blocks.push(nb);
+      // impulse: the fresh floor whips back toward centre, rippling down the stack
+      const off = x - (prev ? prev.x : 0);
+      nb.wobV = perfect ? (this.fxRng() - 0.5) * 0.35 : U.clamp(-off * 3.4, -1.5, 1.5);
+      for (let k = 1; k <= 3; k++) { const bb = this.blocks[i - k]; if (bb) bb.wobV = (bb.wobV || 0) + nb.wobV * (0.3 / k); }
       this.lean = x;                            // tower balance = top block's drift from centre
       this.floor++;
       let earn = 5 + (perfect ? 10 * Math.max(1, this.combo) : 0);
